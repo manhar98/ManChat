@@ -1,0 +1,6 @@
+const test=require('node:test'),assert=require('node:assert/strict');const a=require('../services/adminAudit');const id='a'.repeat(24),other='b'.repeat(24);
+test('allowlisted event metadata',()=>assert.deepEqual(a.event(id,'user.block',other),{actor:id,action:'user.block',target:other}));
+test('invalid action and IDs rejected',()=>{assert.throws(()=>a.event(id,'password',other));assert.throws(()=>a.event('bad','user.block',other));});
+test('write success and failure',async()=>{assert.equal(await a.record({create:async()=>{}},id,'user.block',other),true);assert.equal(await a.record({create:async()=>{throw Error()}},id,'user.block',other),false);});
+test('bounded filters',()=>{assert.deepEqual(a.query({page:'2',action:'group.deactivate'}),{page:2,filter:{action:'group.deactivate'}});assert.throws(()=>a.query({page:'1001'}));assert.throws(()=>a.query({action:{$ne:''}}));});
+test('list returns only safe fields',async()=>{const chain={select(){return this},sort(){return this},skip(n){assert.equal(n,20);return this},limit(n){assert.equal(n,20);return this},async lean(){return [{_id:id,actor:id,target:other,action:'user.block',createdAt:'date',token:'secret'}]}};const d=await a.list({countDocuments:async()=>1,find:()=>chain},{page:'2'});assert.equal(d.total,1);assert.equal(d.events[0].token,undefined);});

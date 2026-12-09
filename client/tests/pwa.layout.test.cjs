@@ -1,0 +1,14 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {plan}=require('../scripts/installPwaLayout.cjs');
+const fs=require('node:fs');
+const css=fs.readFileSync(require('node:path').join(__dirname,'../src/styles/pwaLayout.css'),'utf8');
+const html='<meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="manifest" href="/manifest.webmanifest">';
+const main="import App from './App.jsx';\nregisterPushWorker();\n";
+test('viewport safe area added',()=>assert.match(plan(html,main)[0],/viewport-fit=cover/));
+test('manifest retained',()=>assert.match(plan(html,main)[0],/href="\/manifest.webmanifest"/));
+test('existing worker registration retained',()=>assert.ok(plan(html,main)[1].startsWith(main)));
+test('idempotent installer',()=>{const p=plan(html,main);assert.deepEqual(plan(...p),p)});
+test('missing viewport rejected',()=>assert.throws(()=>plan('',main)));
+test('safe area on four sides',()=>{for(const side of ['top','right','bottom','left'])assert.ok(css.includes('safe-area-inset-'+side))});
+test('dynamic height and scoped scrolling',()=>{assert.match(css,/height:100dvh/);assert.match(css,/\.dashboard \.messages-container/);assert.match(css,/body:has\(#root \.dashboard\)/)});

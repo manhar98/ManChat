@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto as crypto, createHash} from 'node:crypto';
+import {createLabKey,encryptLabMessage} from '../src/security/messageEncryptionLab.mjs';
+import {fingerprintDirectoryKey,verifyDirectoryCandidate,readLabMessage} from '../src/security/messageDecryptionLab.mjs';
+async function publicKey(){const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);const {crv,kty,x,y}=await crypto.subtle.exportKey('jwk',pair.publicKey);return {crv,kty,x,y};}
+const pub=await publicKey();
+const expected=createHash('sha256').update(JSON.stringify(pub)).digest('base64url');
+const key=await createLabKey(crypto);
+const envelope=await encryptLabMessage(key,'કેમ છો? 😊',crypto);
+test('matches Step 2 canonical fingerprint',async()=>assert.equal(await fingerprintDirectoryKey(pub,crypto),expected));
+test('independent fingerprint matches',async()=>assert.deepEqual(await verifyDirectoryCandidate(pub,expected,crypto),{ok:true,fingerprint:expected}));
+test('missing fingerprint fails closed',async()=>assert.equal((await verifyDirectoryCandidate(pub,null,crypto)).code,'VERIFICATION_REQUIRED'));
+test('substituted key rejected',async()=>assert.equal((await verifyDirectoryCandidate(await publicKey(),expected,crypto)).code,'KEY_MISMATCH'));
+test('private field rejected',async()=>assert.equal((await verifyDirectoryCandidate({...pub,d:'secret'},expected,crypto)).code,'INVALID_KEY'));
+test('invalid curve point rejected',async()=>assert.equal((await verifyDirectoryCandidate({...pub,x:'A'.repeat(43),y:'A'.repeat(43)},expected,crypto)).code,'INVALID_KEY'));
+test('Unicode decrypt',async()=>assert.deepEqual(await readLabMessage(key,envelope,crypto),{ok:true,text:'કેમ છો? 😊'}));
+test('wrong key fails without plaintext',async()=>assert.deepEqual(await readLabMessage(await createLabKey(crypto),envelope,crypto),{ok:false,code:'DECRYPTION_FAILED'}));
+test('tampering fails closed',async()=>{const bytes=Buffer.from(envelope.ciphertext,'base64');bytes[0]^=1;assert.deepEqual(await readLabMessage(key,{...envelope,ciphertext:bytes.toString('base64')},crypto),{ok:false,code:'DECRYPTION_FAILED'});});
+test('malformed and plaintext envelopes rejected',async()=>{for(const e of [null,'hello',{text:'hello'},{...envelope,version:2}])assert.deepEqual(await readLabMessage(key,e,crypto),{ok:false,code:'DECRYPTION_FAILED'});});

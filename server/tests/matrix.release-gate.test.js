@@ -1,0 +1,13 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {evaluate,REQUIRED}=require('../scripts/releaseGate');
+const yes=()=>true;
+test('pilot passes automated checks but never approves release',()=>{const r=evaluate({exists:yes,run:yes});assert.equal(r.automatedPassed,true);assert.equal(r.releaseApproved,false);assert.ok(r.manualPending.length);});
+test('missing mandatory test fails closed',()=>{const r=evaluate({exists:p=>!p.endsWith('matrix.provision.test.js'),run:yes});assert.equal(r.automatedPassed,false);assert.ok(r.checks.some(c=>c.status==='MISSING'));});
+test('failed command blocks automated gate',()=>{assert.equal(evaluate({exists:yes,run:()=>false}).automatedPassed,false);});
+test('thrown command fails closed',()=>{assert.equal(evaluate({exists:yes,run:()=>{throw Error('secret');}}).automatedPassed,false);});
+test('production checks config but does not authorize release',()=>{const r=evaluate({mode:'production',exists:yes,run:yes});assert.equal(r.checks.find(c=>c.name==='Basic production configuration').status,'PASS');assert.equal(r.releaseApproved,false);});
+test('dependency audit failure blocks gate',()=>{const r=evaluate({exists:yes,run:(kind,args)=>args[0]!=='audit'});assert.equal(r.automatedPassed,false);});
+test('invalid mode rejected',()=>assert.throws(()=>evaluate({mode:'skip'})));
+test('all mandatory tests invoked',()=>{const seen=[];evaluate({exists:yes,run:(kind,args)=>{if(args[0]==='--test')seen.push(args[1]);return true;}});assert.equal(seen.length,REQUIRED.server.length+REQUIRED.client.length);});

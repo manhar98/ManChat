@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {adminGroupsRequest} from '../src/security/adminGroups.mjs';
+const base={api:'http://localhost:5000',accountId:'a',storage:{getItem:()=> 'token'}};
+test('authenticated no-store request',async()=>{const data=await adminGroupsRequest({...base,path:'?page=1',fetcher:async(url,o)=>{assert.equal(url,'http://localhost:5000/api/admin/groups?page=1');assert.equal(o.cache,'no-store');assert.equal(o.headers.Authorization,'Bearer token');return {ok:true,json:async()=>({success:true,accountId:'a',groups:[]})}}});assert.deepEqual(data.groups,[]);});
+test('deactivation request',async()=>{await adminGroupsRequest({...base,path:'/id/deactivate',method:'PATCH',body:{confirm:true},fetcher:async(url,o)=>{assert.equal(o.method,'PATCH');assert.equal(o.body,'{"confirm":true}');return {ok:true,json:async()=>({success:true,accountId:'a'})}}});});
+test('forbidden',async()=>assert.rejects(adminGroupsRequest({...base,fetcher:async()=>({ok:false,status:403})}),/Access denied/));
+test('wrong session',async()=>assert.rejects(adminGroupsRequest({...base,fetcher:async()=>({ok:true,json:async()=>({success:true,accountId:'b'})})}),/Session changed/));

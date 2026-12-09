@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {videoHistoryEntry as entry,formatVideoDuration as duration,mergeVideoHistory as merge,filterVideoHistory as filter,fetchVideoHistory as fetchHistory} from '../src/utils/groupVideoHistory.mjs';
+const u='a'.repeat(24),v='b'.repeat(24),g='c'.repeat(24),c='d'.repeat(24);
+const record={_id:c,group:g,host:u,callType:'video',status:'ended',connectedAt:'2026-12-06',duration:65,participants:[{user:u,status:'left',joinedAt:'2026-12-06'},{user:v,status:'missed'}]};
+test('outgoing completed',()=>assert.equal(entry(record,u,g).status,'Completed'));
+test('incoming missed',()=>assert.equal(entry(record,v,g).status,'Missed'));
+test('incoming rejected',()=>assert.equal(entry({...record,participants:[{user:v,status:'declined'}]},v,g).status,'Rejected'));
+test('reject nonparticipant, wrong group, voice and active',()=>{for(const r of [record,{...record,group:u},{...record,callType:'voice'},{...record,status:'active'}])assert.equal(entry(r,r===record?g:u,g),null);});
+test('duration',()=>{assert.equal(duration(65),'01:05');assert.equal(duration(3661),'1:01:01');assert.equal(duration(-1),'00:00');});
+test('dedupe and filters',()=>{const a=entry(record,u,g),b=entry({...record,_id:'e'.repeat(24)},v,g);assert.equal(merge([a],[a,b]).length,2);assert.deepEqual(filter([a,b],'Missed'),[b]);});
+test('authenticated paginated endpoint',async()=>{const r=await fetchHistory({api:'http://localhost:5000/',groupId:g,userId:u,token:'test',page:2,fetcher:async(url,opts)=>{assert.equal(url,`http://localhost:5000/api/group-video-calls/${g}/history?page=2`);assert.equal(opts.headers.Authorization,'Bearer test');return {ok:true,json:async()=>({success:true,data:[record],hasMore:true})};}});assert.equal(r.rows.length,1);assert.equal(r.hasMore,true);});
+test('forbidden response rejected',async()=>{await assert.rejects(fetchHistory({api:'',groupId:g,userId:u,token:'test',fetcher:async()=>({ok:false,status:403,json:async()=>({message:'Denied'})})}),/Denied/);});

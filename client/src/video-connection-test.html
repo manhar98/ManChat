@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Man Chat - Video connection test</title>
+<style>body{margin:0;background:#0e2024;color:#e7f4ef;font:16px system-ui,sans-serif}main{max-width:900px;margin:32px auto;padding:0 20px}h1{font-size:26px}p{line-height:1.5;color:#b7d0c7}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}figure{margin:0}video{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#142f32;border-radius:12px}figcaption{padding:8px 0}button{margin:10px 8px 10px 0;padding:12px 18px;border:0;border-radius:8px;background:#77e2b4;color:#102a24;font-weight:700;cursor:pointer}button#stop{background:#fb9292}button:disabled{opacity:.5;cursor:default}pre{white-space:pre-wrap;background:#142f32;border-radius:8px;padding:16px;line-height:1.5}</style></head><body><main><h1>Man Chat · WebRTC video connection</h1><p>Local loopback test: two peers in this browser exchange camera and microphone tracks. No Man Chat server, other users, public STUN/TURN or recording. Playback is muted to prevent feedback. Stop releases the camera and microphone.</p><button id="start">Start connection test</button><button id="stop" disabled>Stop & release media</button><div class="grid"><figure><video id="local" autoplay playsinline muted></video><figcaption>Local camera</figcaption></figure><figure><video id="remote" autoplay playsinline muted></video><figcaption>Remote video received by peer B</figcaption></figure></div><pre id="status" role="status">Ready.</pre></main>
+<script type="module">
+import { getVideoStream, stopVideoStream } from './src/utils/videoMedia.js';
+import { createVideoPeer } from './src/utils/videoWebRTC.js';
+const $ = id => document.getElementById(id);
+let current = null;
+const log = text => { $('status').textContent += '\n' + text; };
+function dispose(s, message) {
+  if (current !== s) return;
+  current = null;
+  s.abort.abort(); clearTimeout(s.timeout); clearInterval(s.poll);
+  s.a?.close(); s.b?.close(); stopVideoStream(s.local); stopVideoStream(s.copy);
+  const tracks = [...(s.local?.getTracks() || []), ...(s.copy?.getTracks() || [])];
+  $('local').srcObject = $('remote').srcObject = null;
+  $('start').disabled = false; $('stop').disabled = true;
+  log(message + (tracks.length ? '\nAll local tracks ended: ' + tracks.every(t => t.readyState === 'ended') : ''));
+}
+$('stop').onclick = () => { if (current) dispose(current, 'Stopped.'); };
+window.addEventListener('pagehide', () => { if (current) dispose(current, 'Stopped.'); });
+$('start').onclick = async () => {
+  if (current) return;
+  const s = current = { abort: new AbortController() };
+  $('start').disabled = true; $('stop').disabled = false; $('status').textContent = 'Requesting camera and microphone…';
+  const fail = error => dispose(s, 'FAILED: ' + error.message);
+  try {
+    s.local = await getVideoStream({ signal: s.abort.signal });
+    if (current !== s) { stopVideoStream(s.local); return; }
+    s.copy = s.local.clone();
+    $('local').srcObject = s.local;
+    const callId = 'local-video-test';
+    // Match the Step 2 Socket.IO event contract, but deliver only in this page.
+    const mockSocket = other => ({ connected: true, timeout() { return this; }, emit(event, data, ack) {
+      if (current !== s || event !== 'call_signal') { ack(new Error('Test ended')); return; }
+      ack(null, { success: true });
+      setTimeout(() => { if (current === s) other()?.handleSignal({ ...data, callType: 'video' }).catch(fail); }, 0);
+    } });
+    const common = { callId, iceServers: [], onError: fail };
+    s.a = createVideoPeer({ ...common, socket: mockSocket(() => s.b), isCaller: true, localStream: s.local });
+    s.b = createVideoPeer({ ...common, socket: mockSocket(() => s.a), isCaller: false, localStream: s.copy, onRemoteStream: stream => { if (current === s && $('remote').srcObject !== stream) $('remote').srcObject = stream; } });
+    s.timeout = setTimeout(() => fail(new Error('Local connection timed out')), 20000);
+    log('Negotiating two local WebRTC peers…');
+    await s.a.startOffer();
+    if (current !== s) return;
+    s.poll = setInterval(async () => {
+      if (current !== s || s.checking) return;
+      s.checking = true;
+      try {
+        if ([s.a,s.b].every(p => p.getConnectionState() === 'connected' && p.getRemoteStream().getAudioTracks().length === 1 && p.getRemoteStream().getVideoTracks().length === 1) && $('remote').videoWidth > 0 && $('remote').currentTime > 0) {
+          const stats = await s.b.peer.getStats();
+          if (current !== s) return;
+          const entries = Array.from(stats.values());
+          const inbound = kind => entries.some(r => r.type === 'inbound-rtp' && (r.kind || r.mediaType) === kind && r.bytesReceived > 0);
+          if (inbound('audio') && inbound('video')) {
+            clearInterval(s.poll); clearTimeout(s.timeout);
+            log('PASS: both peers connected, both receive audio and video tracks.');
+            log('PASS: peer B received audio and video packets and displayed video frames.');
+            s.a.setMuted(true); s.a.setCameraEnabled(false);
+            const disabled = s.local.getTracks().every(t => !t.enabled);
+            s.a.setMuted(false); s.a.setCameraEnabled(true);
+            if (!disabled || !s.local.getTracks().every(t => t.enabled)) throw new Error('Track control test failed');
+            log('PASS: mute and camera track controls. Click Stop to test cleanup.');
+          }
+        }
+      } catch (error) { fail(error); } finally { s.checking = false; }
+    }, 250);
+  } catch (error) { if (current === s) fail(error); }
+};
+</script></body></html>

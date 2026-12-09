@@ -1,0 +1,17 @@
+.chat-search-toggle { margin-left:auto; flex-shrink:0; border:0; border-radius:8px; background:#e7f5ec; color:#075e54; padding:8px 12px; cursor:pointer; font-weight:600; }
+.chat-search-panel { flex:0 0 auto; max-height:46vh; overflow-y:auto; background:#fff; color:#263238; border-bottom:1px solid #d9e3df; padding:10px 14px; display:flex; flex-direction:column; gap:8px; }
+.chat-search-controls,.chat-search-dates,.chat-search-pagination { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.chat-search-controls input { flex:1; min-width:100px; }
+.chat-search-panel input { box-sizing:border-box; border:1px solid #cbd5d1; border-radius:7px; padding:8px; background:#f5f7f6; color:#263238; font:inherit; }
+.chat-search-panel button { border:0; border-radius:6px; padding:7px 10px; background:#e7f5ec; color:#075e54; cursor:pointer; }
+.chat-search-panel button:disabled { opacity:.45; cursor:default; }
+.chat-search-dates label { display:flex; align-items:center; gap:5px; font-size:12px; }
+.chat-search-pagination small,.chat-search-pagination strong { flex:1; }
+.chat-search-results,.chat-search-context-list { max-height:170px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; }
+.chat-search-panel .chat-search-result { display:flex; flex-direction:column; align-items:flex-start; gap:3px; padding:9px; text-align:left; background:#f0f7f3; border-radius:7px; color:#263238; overflow-wrap:anywhere; }
+.chat-search-result-text,.chat-search-file { white-space:pre-wrap; max-width:100%; }
+.chat-search-open { color:#075e54; font-size:12px; text-decoration:underline; }
+.chat-search-mark { background:#fde68a; color:#222; border-radius:2px; }
+.chat-search-context { display:flex; flex-direction:column; gap:6px; border-top:1px solid #d9e3df; padding-top:8px; }
+.chat-search-panel .chat-search-target { background:#fff2c2; outline:2px solid #d4a017; outline-offset:-2px; }
+@media(max-width:650px) { .chat-search-toggle { font-size:12px; padding:6px; } .chat-search-panel { padding:8px; max-height:45vh; } .chat-search-dates input { max-width:130px; font-size:12px; } }

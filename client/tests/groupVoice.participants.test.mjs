@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {participantStatus,audioRms,createGroupSpeakingMonitor} from '../src/utils/groupVoiceParticipants.js';
+const local={user:'me',status:'joined'},remote={user:'other',status:'joined'};
+const display=(p,state,hasAudio=true,speaking=false,muted=false)=>participantStatus(p,'me',muted,state,hasAudio,speaking);
+test('membership status overrides stale media state',()=>{for(const [status,label] of [['invited','Ringing…'],['declined','Declined'],['missed','Missed'],['left','Left']])assert.equal(display({...remote,status},'connected',true,true).label,label);});
+test('joined without audio is still connecting',()=>{assert.equal(display(remote,'connected',false).label,'Connecting audio…');assert.equal(display(remote,'new').tone,'idle');});
+test('connected remote silence is not muted',()=>assert.equal(display(remote,'connected').label,'Connected'));
+test('failed and disconnected override speaking',()=>{for(const state of ['failed','disconnected','closed'])assert.equal(display(remote,state,true,true).tone,'error');});
+test('local mute overrides speaking',()=>{assert.equal(display(local,null,true,true,true).label,'You · Muted');assert.equal(display(local,null,true,true).tone,'speaking');});
+test('RMS detects audio amplitude',()=>{assert.equal(audioRms([]),0);assert.equal(audioRms([0,0]),0);assert.equal(audioRms([-.5,.5]),.5);});
+function fixture({suspended=false}={}){let time=1000,fn,changes=[],contexts=0,closed=0,disconnects=0,scheduled=0,canceled=0,resumes=0;const sources=[];
+ class Context{constructor(){contexts++;this.state=suspended?'suspended':'running';}createMediaStreamSource(stream){return {connect(a){a.stream=stream;sources.push(stream);},disconnect(){disconnects++;}};}createAnalyser(){return {getFloatTimeDomainData(b){b.fill(this.stream.level);},disconnect(){disconnects++;}};}resume(){resumes++;this.state='running';return Promise.resolve();}close(){closed++;return Promise.resolve();}}
+ const monitor=createGroupSpeakingMonitor({onChange:v=>changes.push(v),AudioContextClass:Context,now:()=>time,schedule:f=>{fn=f;scheduled++;return 1;},cancel:()=>{canceled++;fn=null;}});
+ const stream=(level=0)=>{const track={readyState:'live',enabled:true,muted:false,stop(){throw Error('monitor must not stop track');}};return {level,track,getAudioTracks:()=>[track]};};
+ return {monitor,stream,changes,sources,tick(ms=150){time+=ms;fn?.();},get stats(){return {contexts,closed,disconnects,scheduled,canceled,resumes};}};}
+test('one context and one interval for multiple streams; unchanged sample does not publish',()=>{const f=fixture(),a=f.stream(.1),b=f.stream(0);f.monitor.sync({a,b});assert.deepEqual(f.changes,[{a:true}]);f.tick();f.monitor.sync({a,b});assert.equal(f.changes.length,1);assert.equal(f.stats.contexts,1);assert.equal(f.stats.scheduled,1);assert.equal(f.sources.length,2);f.monitor.close();});
+test('speech hold expires after silence',()=>{const f=fixture(),a=f.stream(.1);f.monitor.sync({a});a.level=0;f.tick(300);assert.equal(f.changes.length,1);f.tick(150);assert.deepEqual(f.changes.at(-1),{});f.monitor.close();});
+test('disabled, muted or ended track clears speaking immediately',()=>{for(const [k,v] of [['enabled',false],['muted',true],['readyState','ended']]){const f=fixture(),a=f.stream(.2);f.monitor.sync({a});a.track[k]=v;f.tick();assert.deepEqual(f.changes.at(-1),{});f.monitor.close();}});
+test('participant leave and stream replacement release old analysis nodes',()=>{const f=fixture(),a=f.stream(.1),b=f.stream(.1);f.monitor.sync({a,b});f.monitor.sync({a:f.stream(0)});assert.deepEqual(f.changes.at(-1),{});assert.equal(f.stats.disconnects,4);assert.equal(f.stats.contexts,1);f.monitor.sync({});assert.equal(f.stats.canceled,1);f.monitor.close();});
+test('suspended analysis resumes without affecting audio tracks',()=>{const f=fixture({suspended:true}),a=f.stream(.1);f.monitor.sync({a});assert.equal(f.changes.length,0);f.monitor.resume();f.tick();assert.deepEqual(f.changes.at(-1),{a:true});assert.equal(f.stats.resumes,1);f.monitor.close();});
+test('close is idempotent and cancels timer/context without stopping microphone',()=>{const f=fixture();f.monitor.sync({a:f.stream(.1)});f.monitor.close();f.monitor.close();f.monitor.sync({b:f.stream(.1)});f.tick();assert.equal(f.stats.closed,1);assert.equal(f.stats.canceled,1);assert.equal(f.stats.disconnects,2);assert.equal(f.sources.length,1);});
+test('unsupported Web Audio never interrupts call',()=>{const m=createGroupSpeakingMonitor({AudioContextClass:null,onChange:()=>assert.fail('unexpected activity')});m.sync({a:{getAudioTracks:()=>[]}});m.resume();m.close();});

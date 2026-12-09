@@ -1,0 +1,7 @@
+.mc-theme-settings { min-width:0; margin:12px 0 0; padding:12px; border:1px solid var(--mc-border,#dce1e4); border-radius:12px; background:var(--mc-surface,#fff); color:var(--mc-text,#111b21); text-align:start; }
+.mc-theme-settings legend { font-weight:600; padding:0 5px; color:var(--mc-text,#111b21); }
+.mc-theme-settings .mc-theme-option { display:flex; align-items:center; gap:10px; min-height:44px; padding:4px 6px; cursor:pointer; }
+.mc-theme-option span:nth-child(2) { flex:1; }
+.mc-theme-settings input[type=radio] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--mc-accent,#075e54); }
+.mc-theme-settings input:focus-visible { outline:2px solid var(--mc-accent,#075e54); outline-offset:3px; }
+.mc-theme-settings small { display:block; color:var(--mc-muted,#52646e); overflow-wrap:anywhere; }

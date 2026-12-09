@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {encryptBytes,decryptBytes,localMxc,safeName,MAX_FILE,guard,mediaRows} from '../src/matrix/actualMedia.mjs';
+test('WebCrypto roundtrip',async()=>{const input=new TextEncoder().encode('ગુજરાતી voice file');const e=await encryptBytes(input);assert.notDeepEqual(new Uint8Array(e.data),input);assert.deepEqual(new Uint8Array(await decryptBytes(e.data,e.file)),input);});
+test('tampering rejected',async()=>{const e=await encryptBytes(new Uint8Array([1,2]));new Uint8Array(e.data)[0]^=1;await assert.rejects(decryptBytes(e.data,e.file),/Integrity/);});
+test('unique key and IV',async()=>{const a=await encryptBytes(new Uint8Array([1])),b=await encryptBytes(new Uint8Array([1]));assert.notEqual(a.file.key.k,b.file.key.k);assert.notEqual(a.file.iv,b.file.iv);});
+test('size checks',async()=>{await assert.rejects(encryptBytes(new Uint8Array(0)));await assert.rejects(encryptBytes(new Uint8Array(MAX_FILE+1)));});
+test('local media only',()=>{assert.equal(localMxc('mxc://manchat.test/abc'),'abc');assert.throws(()=>localMxc('mxc://evil.test/abc'));assert.throws(()=>localMxc('mxc://manchat.test/../abc'));});
+test('safe download name',()=>{assert.ok(safeName('../a.exe').endsWith('.download'));assert.ok(!safeName('../a.exe').includes('/'));});
+test('changed chat or mapping rejected',async()=>{await assert.rejects(guard({isCurrent:()=>false}),/Chat changed/);await assert.rejects(guard({isCurrent:()=>true,pair:{own:'@alice:manchat.test',peer:'@bob:manchat.test'},refresh:async()=>({own:'@alice:manchat.test',peer:'@charlie:manchat.test'})}),/Mapping changed/);});
+test('plaintext media excluded',()=>{const e={getRoomId:()=> '!r:manchat.test',getId:()=> '$e',getSender:()=> '@alice:manchat.test',getWireType:()=> 'm.room.message'};assert.deepEqual(mediaRows({roomId:'!r:manchat.test',getLiveTimeline:()=>({getEvents:()=>[e]})},{own:'@alice:manchat.test',peer:'@bob:manchat.test'}),[]);});

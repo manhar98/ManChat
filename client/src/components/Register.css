@@ -1,0 +1,131 @@
+
+.register-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #f0f2f5;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+.register-card {
+  width: 100%;
+  max-width: 420px;
+  background: white;
+  padding: 30px;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  box-sizing: border-box;
+}
+
+.register-card h1 {
+  text-align: center;
+  color: #128c45;
+  margin-bottom: 8px;
+}
+
+.register-card > p {
+  text-align: center;
+  color: #777;
+  margin-bottom: 25px;
+}
+
+.register-card label {
+  display: block;
+  margin: 15px 0 7px;
+  font-weight: bold;
+  color: #333;
+}
+
+.register-card input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 7px;
+  box-sizing: border-box;
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.register-card input:focus {
+  border-color: #25d366;
+}
+
+.register-card input:disabled {
+  background: #f0f0f0;
+  cursor: not-allowed;
+}
+
+.register-card button {
+  width: 100%;
+  margin-top: 15px;
+  padding: 13px;
+  border: none;
+  border-radius: 7px;
+  background: #25d366;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.register-card button:hover:not(:disabled) {
+  background: #128c45;
+}
+
+.register-card button:disabled {
+  background: #999;
+  cursor: not-allowed;
+}
+
+.register-error {
+  color: #d93025;
+  margin-top: 12px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.register-message {
+  color: #128c45;
+  margin-top: 12px;
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.verified-message {
+  color: #128c45 !important;
+  font-weight: bold;
+  margin: 12px 0;
+}
+
+.login-link {
+  text-align: center;
+  margin-top: 22px;
+  color: #777;
+  font-size: 14px;
+}
+
+.login-link span {
+  color: #128c45;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.login-link span:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .register-page {
+    padding: 12px;
+  }
+
+  .register-card {
+    padding: 25px 20px;
+  }
+}

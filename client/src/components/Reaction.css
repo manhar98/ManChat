@@ -1,0 +1,76 @@
+/* Man Chat message emoji reactions */
+.reaction-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  min-width: 0;
+}
+.reaction-control button {
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+  color: #075e54;
+  line-height: 1.3;
+}
+.reaction-control .reaction-toggle {
+  font-size: 11px;
+  padding: 4px 7px;
+  background: transparent;
+  border-radius: 12px;
+}
+.reaction-control .reaction-toggle:hover { background: #128c7e18; }
+.reaction-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.reaction-control .reaction-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  font-size: 13px;
+  border-radius: 20px;
+  background: #fff;
+  border-color: #d8e2dc;
+  white-space: nowrap;
+}
+.reaction-control .reaction-selected {
+  background: #d9fdd3;
+  border-color: #128c7e;
+}
+.reaction-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  flex-basis: max-content;
+  max-width: 100%;
+  padding: 5px;
+  background: #fff;
+  border: 1px solid #d8e2dc;
+  border-radius: 18px;
+  box-shadow: 0 3px 10px #00000018;
+}
+.reaction-picker button {
+  background: transparent;
+  border-radius: 50%;
+  font-size: 20px;
+  padding: 3px;
+  min-width: 34px;
+  min-height: 34px;
+}
+.reaction-picker button:hover { background: #e7f5ec; }
+.reaction-control button:focus-visible {
+  outline: 2px solid #128c7e;
+  outline-offset: 2px;
+}
+.reaction-control button:disabled { opacity: .55; cursor: wait; }
+.reaction-saving { font-size: 11px; color: #667781; }
+@media (max-width: 650px) {
+  .reaction-picker { gap: 1px; padding: 3px; }
+  .reaction-picker button { min-width: 30px; min-height: 30px; font-size: 18px; }
+}

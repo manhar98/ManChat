@@ -1,0 +1,17 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {plan,install}=require('../scripts/installCallingTheme.cjs');
+const base="import './theme/profileTheme.css';\nregisterPushWorker();\n";
+const css=fs.readFileSync(path.join(__dirname,'../src/theme/callingTheme.css'),'utf8');
+test('preserves existing code',()=>assert.equal(plan(base).replace("\nimport './theme/callingTheme.css';",''),base));
+test('idempotent',()=>assert.equal(plan(plan(base)),plan(base)));
+test('requires step 5',()=>assert.throws(()=>plan(''),/Step 5/));
+test('backup and install',()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'mc-theme-'));try{fs.mkdirSync(path.join(root,'src/theme'),{recursive:true});for(const name of ['theme.css','callingTheme.css'])fs.writeFileSync(path.join(root,'src/theme',name),'');const file=path.join(root,'src/main.jsx');fs.writeFileSync(file,base);install(root);install(root);assert.equal(fs.readFileSync(file+'.theme6.bak','utf8'),base);assert.equal(fs.readFileSync(file,'utf8'),plan(base));}finally{fs.rmSync(root,{recursive:true,force:true});}});
+test('dark scoped rules',()=>{for(const m of css.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{/g))assert.match(m[1].trim(),/^:root\[data-theme="dark"\] /);});
+test('personal and group history',()=>{for(const n of ['mc-history-panel','gch-panel','gvh-panel','mc-history-missed'])assert.ok(css.includes('.'+n));});
+test('call screens and status',()=>{for(const n of ['mc-call-card','mgv-card','mgvideo-panel','mc-status-shell','mc-status-reply','mc-status-viewers'])assert.ok(css.includes('.'+n));});
+test('no geometry changes',()=>assert.doesNotMatch(css,/(?:^|[;{])\s*(?:display|position|width|height|padding|margin|overflow|z-index|pointer-events)\s*:/m));
+test('preserves live video and status artwork',()=>{assert.doesNotMatch(css,/\.mc-video-surface|\.mgvideo-tile|\.mc-status-compose-preview|\.mc-status-colors button\s*\{/);});

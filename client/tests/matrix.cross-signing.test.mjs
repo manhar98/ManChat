@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {bootstrapIdentity,matchesRequest,sasText} from '../src/matrix/crossSigning.mjs';
+const own='@alice:manchat.test',peer='@bob:manchat.test';
+function mock(existing=false){let calls=[];const crypto={userHasCrossSigningKeys:async()=>existing,isCrossSigningReady:async()=>true,bootstrapCrossSigning:async o=>{calls.push(o.setupNewCrossSigning);await o.authUploadDeviceSigningKeys(async auth=>{calls.push(auth);if(!auth)throw {httpStatus:401,data:{session:'session',flows:[{stages:['m.login.password']}]}};});}};return {calls,client:{getCrypto:()=>crypto,getUserId:()=>own,getSyncState:()=> 'SYNCING'}};}
+test('first identity uses UIA without reset',async()=>{const {client,calls}=mock();assert.equal(await bootstrapIdentity(client,'test'),true);assert.equal(calls[0],false);assert.equal(calls[1],null);assert.equal(calls[2].session,'session');assert.equal(calls[2].identifier.user,own);});
+test('existing identity never reset',async()=>{const {client,calls}=mock(true);await assert.rejects(bootstrapIdentity(client,'test'),/Existing/);assert.equal(calls.length,0);});
+test('missing password blocked',async()=>{await assert.rejects(bootstrapIdentity(mock().client,''));});
+test('session guard blocks operation',async()=>{await assert.rejects(bootstrapIdentity(mock().client,'test',()=>{throw Error('changed');}),/changed/);});
+test('request scoped to contact and room',()=>{const r={otherUserId:peer,roomId:'!test',isSelfVerification:false};assert.equal(matchesRequest(r,{own,peer},'!test'),true);assert.equal(matchesRequest(r,{own,peer},'!other'),false);assert.equal(matchesRequest({...r,otherUserId:own},{own,peer},'!test'),false);});
+test('SAS display requires complete code',()=>{assert.equal(sasText({decimal:[1234,2345,3456]}),'1234 – 2345 – 3456');assert.throws(()=>sasText({decimal:[1]}));});

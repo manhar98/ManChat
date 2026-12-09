@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto as crypto} from 'node:crypto';
+import {createLabKey, encryptLabMessage, decryptLabMessage} from '../src/security/messageEncryptionLab.mjs';
+const key=await createLabKey(crypto);
+const encrypt=(s)=>encryptLabMessage(key,s,crypto);
+const decrypt=(e)=>decryptLabMessage(key,e,crypto);
+test('non-extractable AES-256 key',async()=>{assert.equal(key.extractable,false);assert.equal(key.algorithm.length,256);await assert.rejects(crypto.subtle.exportKey('raw',key));});
+test('English Gujarati Hindi emoji round trip',async()=>{const s='Hello! કેમ છો? नमस्ते 😊';assert.equal(await decrypt(await encrypt(s)),s);});
+test('random IV per encryption',async()=>{const a=await encrypt('hello'),b=await encrypt('hello');assert.notEqual(a.iv,b.iv);assert.notEqual(a.ciphertext,b.ciphertext);});
+test('ciphertext tampering rejected',async()=>{const e=await encrypt('hello');const b=Buffer.from(e.ciphertext,'base64');b[0]^=1;await assert.rejects(decrypt({...e,ciphertext:b.toString('base64')}));});
+test('wrong key rejected',async()=>{const other=await createLabKey(crypto);await assert.rejects(decryptLabMessage(other,await encrypt('hello'),crypto));});
+test('IV tampering rejected',async()=>{const e=await encrypt('hello');const b=Buffer.from(e.iv,'base64');b[0]^=1;await assert.rejects(decrypt({...e,iv:b.toString('base64')}));});
+test('invalid envelope rejected',async()=>{const e=await encrypt('hello');for(const patch of [{version:2},{algorithm:'bad'},{iv:'AA=='},{ciphertext:'!'},{extra:true}])await assert.rejects(decrypt({...e,...patch}));});
+test('message size and type validation',async()=>{await assert.rejects(encrypt('x'.repeat(65537)));await assert.rejects(encrypt(42));await assert.rejects(encrypt('\ud800'));assert.equal(await decrypt(await encrypt('')),'');});

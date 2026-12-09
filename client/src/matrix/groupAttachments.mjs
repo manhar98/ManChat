@@ -1,0 +1,13 @@
+import {MAX_FILE,localMxc,encryptBytes,decryptBytes,safeName} from './attachments.mjs';
+import {assertGroup,sendGroupContent,USERS} from './groupChat.mjs';
+import {BASE_URL} from './readiness.mjs';
+function sizeCheck(n){if(!Number.isSafeInteger(n)||n<1||n>MAX_FILE)throw Error('Invalid file size');}
+export async function sendGroupFile(client,id,user,includeCharlie,file){
+ sizeCheck(file.size);await assertGroup(client,id,user,includeCharlie);
+ const encrypted=await encryptBytes(await file.arrayBuffer());
+ const uploaded=await client.uploadContent(new Blob([encrypted.data],{type:'application/octet-stream'}),{name:'encrypted.bin',type:'application/octet-stream',includeFilename:false});
+ localMxc(uploaded.content_uri);
+ return sendGroupContent(client,id,user,includeCharlie,{msgtype:'m.file',body:'Encrypted attachment',filename:safeName(file.name),info:{size:file.size,mimetype:'application/octet-stream'},file:{...encrypted.file,url:uploaded.content_uri}});
+}
+export function groupAttachmentRows(room,user){if(!room||room.getMyMembership()!=='join')return [];const seen=new Set();return room.getLiveTimeline().getEvents().flatMap(e=>{const id=e.getId(),c=e.getContent();if(typeof id!=='string'||!id.startsWith('$')||seen.has(id)||e.status||e.isRedacted?.()||!USERS.includes(e.getSender())||e.getWireType()!=='m.room.encrypted'||e.isDecryptionFailure()||e.getType()!=='m.room.message'||c.msgtype!=='m.file'||!c.file||c.url)return [];try{localMxc(c.file.url);sizeCheck(c.info?.size);}catch{return [];}seen.add(id);return [{id,sender:e.getSender(),name:c.filename||'attachment',size:c.info.size,file:c.file}];});}
+export async function downloadGroupFile(client,roomId,user,includeCharlie,id,fetcher=fetch){const room=await assertGroup(client,roomId,user,includeCharlie);const row=groupAttachmentRows(room,user).find(r=>r.id===id);if(!row)throw Error('Attachment unavailable');const media=localMxc(row.file.url);const token=client.getAccessToken();if(!token)throw Error('Missing session');const res=await fetcher(`${BASE_URL}/_matrix/client/v1/media/download/manchat.test/${media}`,{headers:{Authorization:`Bearer ${token}`},redirect:'error',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(60000)});if(!res.ok||!res.body)throw Error('Download failed');const reader=res.body.getReader();const chunks=[];let total=0;try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>MAX_FILE||total>row.size)throw Error('Too large');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});reader.releaseLock();}if(total!==row.size)throw Error('Size mismatch');const data=await new Blob(chunks).arrayBuffer();return {data:await decryptBytes(data,row.file),name:safeName(row.name)};}

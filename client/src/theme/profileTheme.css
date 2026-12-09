@@ -1,0 +1,29 @@
+/* Step 5: dark colors only; existing layout and behavior unchanged. */
+:root[data-theme="dark"] #root :is(.login-page,.register-page,.forgot-page) { background:var(--mc-chat); color:var(--mc-text); }
+:root[data-theme="dark"] #root :is(.login-card,.register-card,.forgot-card,.profile-modal) { background:var(--mc-surface); color:var(--mc-text); box-shadow:0 4px 20px #0005; }
+:root[data-theme="dark"] #root :is(.login-card,.register-card,.forgot-card) h1 { color:var(--mc-accent); }
+:root[data-theme="dark"] #root :is(.login-card,.register-card,.forgot-card) :is(p,label) { color:var(--mc-muted); }
+:root[data-theme="dark"] #root :is(.login-card,.register-card,.forgot-card) input { background:var(--mc-panel); color:var(--mc-text); border-color:var(--mc-border); }
+:root[data-theme="dark"] #root :is(.login-card,.register-card,.forgot-card) input::placeholder { color:var(--mc-muted); opacity:1; }
+:root[data-theme="dark"] #root :is(.login-card,.register-card,.forgot-card) input:disabled { background:var(--mc-panel); color:var(--mc-muted); }
+:root[data-theme="dark"] #root :is(.login-card,.register-card,.forgot-card) button:not(:disabled), :root[data-theme="dark"] #root .profile-modal .upload-section button:not(:disabled) { background:#087563; color:#fff; }
+:root[data-theme="dark"] #root :is(.login-card,.register-card,.forgot-card) button:disabled { background:var(--mc-border); color:var(--mc-muted); }
+:root[data-theme="dark"] #root :is(.login-links,.login-link,.forgot-login-link) span { color:var(--mc-accent); }
+:root[data-theme="dark"] #root :is(.login-error,.register-error,.forgot-error,.block-error) { color:#ffaaa5; }
+:root[data-theme="dark"] #root .forgot-error { background:#482527; }
+:root[data-theme="dark"] #root :is(.register-message,.verified-message,.forgot-message,.forgot-verified,.profile-message) { color:var(--mc-accent) !important; }
+:root[data-theme="dark"] #root :is(.forgot-message,.forgot-verified) { background:#173b30; }
+:root[data-theme="dark"] #root .profile-modal :is(h2,h3) { color:var(--mc-text); }
+:root[data-theme="dark"] #root .profile-modal :is(p,.user-profile-info p) { color:var(--mc-muted); }
+:root[data-theme="dark"] #root .profile-modal :is(.close-profile,.user-profile-info strong) { color:var(--mc-accent); }
+:root[data-theme="dark"] #root .profile-modal .user-profile-info div { border-color:var(--mc-border); }
+:root[data-theme="dark"] #root .profile-modal .upload-section label { background:var(--mc-panel); color:var(--mc-accent); }
+:root[data-theme="dark"] #root .profile-modal .upload-section input { color:var(--mc-text); }
+:root[data-theme="dark"] #root .profile-modal .upload-section button:disabled { background:var(--mc-border); color:var(--mc-muted); }
+:root[data-theme="dark"] #root .blocked-contacts-modal { background:var(--mc-surface); color:var(--mc-text); }
+:root[data-theme="dark"] #root .blocked-contact-row { border-color:var(--mc-border); color:var(--mc-text); }
+:root[data-theme="dark"] #root .blocked-contact-row small { color:var(--mc-muted); }
+:root[data-theme="dark"] #root .blocked-list-open { background:var(--mc-panel); color:var(--mc-accent); }
+:root[data-theme="dark"] #root .blocked-composer { background:var(--mc-panel); color:var(--mc-text); border-color:var(--mc-border); }
+:root[data-theme="dark"] #root .block-contact-button { background:#482527; color:#ffaaa5; border-color:#865054; }
+:root[data-theme="dark"] #root :is(.login-card,.register-card,.forgot-card,.profile-modal,.blocked-contacts-modal) :is(input,button):focus-visible { outline:2px solid var(--mc-accent); outline-offset:2px; }

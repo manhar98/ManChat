@@ -1,0 +1,22 @@
+/* Private starred messages */
+.header-actions .starred-header-button { color: #fde68a; font-size: 25px; line-height: 1; padding: 4px; }
+.message-actions .star-message-button { color: #075e54; }
+.message-actions .star-message-button.is-starred, .message-star-icon { color: #986400; }
+.message-star-icon { font-size: 13px; }
+.starred-messages-panel { width: min(100%, 540px); max-height: 85vh; max-height: 85dvh; background: #fff; color: #20312e; border-radius: 14px; display: flex; flex-direction: column; padding: 18px; gap: 12px; overflow: hidden; box-shadow: 0 12px 40px #0003; }
+.starred-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.starred-panel-header h2 { font-size: 20px; color: #075e54; margin: 0; }
+.starred-panel-header button { border: 0; background: transparent; font-size: 20px; cursor: pointer; color: #334155; }
+.starred-search-input { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #cbd5d1; border-radius: 9px; padding: 10px 12px; font: inherit; }
+.starred-list { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
+.starred-list-item { border: 1px solid #dce9e2; background: #f6fbf8; border-radius: 10px; padding: 12px; overflow-wrap: anywhere; }
+.starred-item-meta { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px; color: #075e54; }
+.starred-item-meta small { font-size: 11px; color: #52636b; }
+.starred-list-item p { margin: 8px 0; white-space: pre-wrap; }
+.starred-item-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.starred-item-actions button, .starred-error button { background: #e0f2e8; color: #075e54; border: none; border-radius: 7px; padding: 7px 10px; cursor: pointer; font: inherit; font-size: 13px; }
+.starred-item-actions button:disabled, .star-message-button:disabled { opacity: .5; cursor: not-allowed; }
+.starred-error { color: #b91c1c; font-size: 13px; }
+.star-message-highlight .message-bubble { outline: 3px solid #d9a514; outline-offset: 2px; }
+.starred-messages-panel button:focus-visible, .starred-search-input:focus-visible, .star-message-button:focus-visible { outline: 2px solid #128c7e; outline-offset: 2px; }
+@media (max-width: 650px) { .starred-messages-panel { padding: 12px; } .starred-panel-header h2 { font-size: 18px; } .header-actions .starred-header-button { font-size: 22px; } }

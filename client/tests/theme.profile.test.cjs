@@ -1,0 +1,16 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {plan,install}=require('../scripts/installProfileTheme.cjs');
+const base="import './theme/chatTheme.css';\nregisterPushWorker();\n";
+const css=fs.readFileSync(path.join(__dirname,'../src/theme/profileTheme.css'),'utf8');
+test('preserves existing code',()=>assert.equal(plan(base).replace("\nimport './theme/profileTheme.css';",''),base));
+test('idempotent',()=>assert.equal(plan(plan(base)),plan(base)));
+test('requires step 4',()=>assert.throws(()=>plan(''),/Step 4/));
+test('backup and install',()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'mc-theme-'));try{fs.mkdirSync(path.join(root,'src/theme'),{recursive:true});for(const name of ['theme.css','profileTheme.css'])fs.writeFileSync(path.join(root,'src/theme',name),'');const file=path.join(root,'src/main.jsx');fs.writeFileSync(file,base);install(root);install(root);assert.equal(fs.readFileSync(file+'.theme5.bak','utf8'),base);assert.equal(fs.readFileSync(file,'utf8'),plan(base));}finally{fs.rmSync(root,{recursive:true,force:true});}});
+test('dark scoped rules',()=>{for(const m of css.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{/g))assert.match(m[1].trim(),/^:root\[data-theme="dark"\] #root /);});
+test('auth screens covered',()=>{for(const n of ['login','register','forgot']){assert.ok(css.includes('.'+n+'-page'));assert.ok(css.includes('.'+n+'-card'));}});
+test('profile and blocked controls',()=>{for(const n of ['profile-modal','upload-section','blocked-contacts-modal','block-contact-button'])assert.ok(css.includes('.'+n));});
+test('no geometry changes',()=>assert.doesNotMatch(css,/(?:^|[;{])\s*(?:display|position|width|height|padding|margin|overflow)\s*:/m));

@@ -1,0 +1,4 @@
+const fs=require('node:fs');const path=require('node:path');
+const line="import './theme/startTheme.js';";
+function plan(main){if(main.includes(line))return main;if(!main.includes('createRoot')||!main.includes('registerPushWorker'))throw Error('Unexpected main.jsx; add theme import manually.');return line+'\n'+main;}
+if(require.main===module){const root=path.resolve(__dirname,'..');for(const f of ['theme.mjs','startTheme.js','useTheme.js','theme.css'])if(!fs.existsSync(path.join(root,'src/theme',f)))throw Error('Missing '+f);const file=path.join(root,'src/main.jsx');const old=fs.readFileSync(file,'utf8');const next=plan(old);if(next!==old){if(!fs.existsSync(file+'.theme1.bak'))fs.copyFileSync(file,file+'.theme1.bak');fs.writeFileSync(file,next);}console.log('ManChat theme foundation installed.');}module.exports={plan};

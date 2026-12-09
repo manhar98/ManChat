@@ -1,0 +1,5 @@
+.mc-install-panel{display:grid;gap:8px;border-top:1px solid #cde4dc;margin-top:4px;padding-top:12px;min-width:0;text-align:left;}
+.mc-install-brand{display:flex;align-items:center;gap:10px;}
+.mc-install-brand img{width:36px;height:36px;border-radius:8px;object-fit:contain;flex:none;}
+.mc-install-help{font-size:13px;line-height:1.5;overflow-wrap:anywhere;}
+.mc-install-help p{margin:6px 0;}

@@ -1,0 +1,94 @@
+/* Step 6: dark palette only; preserve video surfaces, status artwork, call actions and geometry. */
+:root[data-theme="dark"] .mc-history-overlay,
+:root[data-theme="dark"] .mc-status-overlay { color: var(--mc-text); }
+
+:root[data-theme="dark"] .mc-history-panel,
+:root[data-theme="dark"] .mc-history-confirm,
+:root[data-theme="dark"] .gch-panel,
+:root[data-theme="dark"] .gvh-panel,
+:root[data-theme="dark"] .mc-status-shell,
+:root[data-theme="dark"] .mc-status-viewers { background: var(--mc-surface); color: var(--mc-text); border-color: var(--mc-border); }
+
+:root[data-theme="dark"] .mc-history-header,
+:root[data-theme="dark"] .mc-status-header,
+:root[data-theme="dark"] .mc-status-view-head { background: var(--mc-header); color: var(--mc-on-header); }
+
+:root[data-theme="dark"] .mc-history-panel button,
+:root[data-theme="dark"] .gch-panel button,
+:root[data-theme="dark"] .gvh-panel button,
+:root[data-theme="dark"] .mc-status-overlay button:not(.mc-status-primary):not(.mc-status-danger):not(.mc-status-colors button) { background: var(--mc-panel); color: var(--mc-text); border-color: var(--mc-border); }
+
+:root[data-theme="dark"] .mc-history-filters button[aria-pressed="true"],
+:root[data-theme="dark"] .gch-panel button[aria-pressed="true"],
+:root[data-theme="dark"] .gvh-panel button[aria-pressed="true"] { background: var(--mc-outgoing); color: var(--mc-text); border-color: var(--mc-accent); }
+
+:root[data-theme="dark"] .mc-history-header button,
+:root[data-theme="dark"] .mc-status-header button,
+:root[data-theme="dark"] .mc-status-view-head button { background: #35434b; color: #fff; border-color: #60717b; }
+
+:root[data-theme="dark"] .mc-history-summary,
+:root[data-theme="dark"] .mc-history-list > p,
+:root[data-theme="dark"] .mc-history-details small,
+:root[data-theme="dark"] .gch-list small,
+:root[data-theme="dark"] .gvh-list small,
+:root[data-theme="dark"] .mc-status-content h3,
+:root[data-theme="dark"] .mc-status-person small,
+:root[data-theme="dark"] .mc-status-hint { color: var(--mc-muted); }
+
+:root[data-theme="dark"] .mc-history-details strong,
+:root[data-theme="dark"] .mc-status-person strong { color: var(--mc-text); }
+
+:root[data-theme="dark"] .mc-history-details .mc-history-missed,
+:root[data-theme="dark"] .gch-missed strong,
+:root[data-theme="dark"] .gvh-missed strong,
+:root[data-theme="dark"] .mc-status-error { color: #ffaaa5; }
+
+:root[data-theme="dark"] .mc-history-row,
+:root[data-theme="dark"] .gch-list article,
+:root[data-theme="dark"] .gvh-list article,
+:root[data-theme="dark"] .mc-status-form fieldset,
+:root[data-theme="dark"] .mc-status-viewers .mc-status-row { border-color: var(--mc-border); }
+
+:root[data-theme="dark"] .mc-history-list .mc-history-empty,
+:root[data-theme="dark"] .mc-history-pages,
+:root[data-theme="dark"] .mc-history-row button[title="Delete for me"],
+:root[data-theme="dark"] .mc-status-form input:not([type=radio]):not([type=checkbox]):not([type=color]),
+:root[data-theme="dark"] .mc-status-form textarea,
+:root[data-theme="dark"] .mc-status-form select,
+:root[data-theme="dark"] .mc-status-reply input { background: var(--mc-panel); color: var(--mc-text); border-color: var(--mc-border); }
+
+:root[data-theme="dark"] .mc-history-avatar,
+:root[data-theme="dark"] .mc-status-avatar { background: var(--mc-outgoing); color: var(--mc-text); outline-color: var(--mc-surface); }
+
+:root[data-theme="dark"] .mc-history-confirm .mc-history-danger { background: #b91c2c; color: #fff; border-color: #e56b75; }
+
+:root[data-theme="dark"] .mc-status-notice { background: var(--mc-outgoing); color: var(--mc-text); }
+
+:root[data-theme="dark"] .mc-call-card:not(.mc-video-card) { background: linear-gradient(150deg, #202c33, #0b141a); color: var(--mc-text); border-color: var(--mc-border); }
+
+:root[data-theme="dark"] .mc-call-output,
+:root[data-theme="dark"] .mc-camera-controls,
+:root[data-theme="dark"] .mc-upgrade,
+:root[data-theme="dark"] .mc-quality-details select,
+:root[data-theme="dark"] .mc-call-output select,
+:root[data-theme="dark"] .mc-camera-controls select { background: var(--mc-panel); color: var(--mc-text); border-color: var(--mc-border); }
+
+:root[data-theme="dark"] .mc-call-notice,
+:root[data-theme="dark"] .mgv-notice,
+:root[data-theme="dark"] .mgvideo-notice,
+:root[data-theme="dark"] .mgvideo-devices,
+:root[data-theme="dark"] .mgvideo-devices select { background: var(--mc-panel); color: var(--mc-text); border-color: var(--mc-border); }
+
+:root[data-theme="dark"] .mgv-card:not(.mgv-premium):not(.mgv-incoming),
+:root[data-theme="dark"] .mgvideo-panel { background: var(--mc-surface); color: var(--mc-text); border-color: var(--mc-border); }
+
+:root[data-theme="dark"] .mgv-search,
+:root[data-theme="dark"] .mgvideo-panel input:not([type=checkbox]),
+:root[data-theme="dark"] .mgvideo-members label { background: var(--mc-panel); color: var(--mc-text); border-color: var(--mc-border); }
+
+:root[data-theme="dark"] .mgv-member:not(:has(input:checked)) { background: var(--mc-panel); color: var(--mc-text); border-color: var(--mc-border); }
+
+:root[data-theme="dark"] .mc-history-panel button:focus-visible,
+:root[data-theme="dark"] .mc-status-overlay button:focus-visible,
+:root[data-theme="dark"] .mc-status-overlay input:focus-visible,
+:root[data-theme="dark"] .mc-status-overlay textarea:focus-visible { outline-color: var(--mc-accent); }

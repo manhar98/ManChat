@@ -1,0 +1,267 @@
+/* Man Chat — Step 11. Scoped call interface; no global resets. */
+.mc-call-overlay {
+  position: fixed; inset: 0; z-index: 30000; isolation: isolate;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 24px; box-sizing: border-box; overflow-y: auto;
+  overscroll-behavior: contain; background: rgba(6,18,23,.84); color: #fff;
+}
+.mc-call-card {
+  box-sizing: border-box; width: min(100%, 420px); margin: auto 0;
+  flex-shrink: 0; padding: 32px 26px 24px; text-align: center;
+  border: 1px solid #365950; border-radius: 28px;
+  background: radial-gradient(ellipse at 50% 0%, #22483f 0%, #142b2d 43%, #102327 100%);
+  box-shadow: 0 22px 60px #0006; font-family: inherit;
+  animation: mc-call-enter .18s ease-out both;
+}
+.mc-call-kicker { margin: 0 0 28px; font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #b8d8cc; }
+.mc-call-avatar { position: relative; width: 104px; height: 104px; box-sizing: border-box; display: grid; place-items: center; margin: 0 auto 23px; border-radius: 50%; background: #2c5b50; border: 2px solid #68a28d; color: #fff; font-size: 42px; font-weight: 600; }
+.mc-call-card[data-phase="incoming"] .mc-call-avatar::after,
+.mc-call-card[data-phase="ringing"] .mc-call-avatar::after {
+  content: ""; position: absolute; inset: -9px; border: 2px solid #75dcb0; border-radius: inherit; pointer-events: none; animation: mc-call-pulse 1.6s ease-out infinite;
+}
+.mc-call-card h2 { font-size: 27px; line-height: 1.2; margin: 0; color: #fff; overflow-wrap: anywhere; }
+.mc-call-state { color: #c4dcd4; margin: 10px 0 24px; min-height: 22px; font-size: 14px; line-height: 1.5; }
+.mc-call-card[data-phase="connected"] .mc-call-state::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #75dcb0; margin-right: 8px; vertical-align: 1px; }
+.mc-call-duration { font-size: 32px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: 2px; color: #f1fff9; margin: -12px 0 23px; }
+.mc-call-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.mc-call-card button { font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; border: 1px solid transparent; border-radius: 24px; padding: 12px 20px; min-height: 48px; box-sizing: border-box; color: #fff; transition: background-color .15s, border-color .15s; }
+.mc-call-actions button { flex: 1 1 122px; max-width: 180px; }
+.mc-call-card .mc-call-accept { background: #147d4d; border-color: #36986b; }
+.mc-call-card .mc-call-end { background: #b91c2c; border-color: #d45460; }
+.mc-call-card .mc-call-mute, .mc-call-card .mc-call-enable { background: #30554e; border-color: #547d71; }
+.mc-call-card .mc-call-mute[aria-pressed="true"] { background: #edf8f2; color: #16352e; border-color: #edf8f2; }
+.mc-call-card .mc-call-enable { margin-bottom: 16px; }
+.mc-call-card button:disabled, .mc-call-start:disabled { opacity: .5; cursor: not-allowed; }
+.mc-call-mic-state { color: #b8d8cc; font-size: 13px; margin: 15px 0 0; }
+.mc-call-output { margin-top: 20px; padding: 16px; background: #ffffff08; border: 1px solid #365950; border-radius: 15px; text-align: left; color: #e0f0e9; font-size: 13px; }
+.mc-call-output label { display: flex; flex-direction: column; gap: 8px; font-weight: 600; }
+.mc-call-output select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 9px 10px; border: 1px solid #64877b; border-radius: 10px; background: #1b3837; color: #fff; color-scheme: dark; font: inherit; }
+.mc-call-card .mc-call-output-pick { width: 100%; margin-top: 10px; border-radius: 10px; background: #30554e; border-color: #547d71; font-size: 13px; }
+.mc-call-output-hint, .mc-call-sound-hint { font-size: 12px; line-height: 1.55; color: #b8d8cc; margin: 10px 0 0; overflow-wrap: anywhere; }
+.mc-call-sound-hint { margin: -8px 0 18px; }
+.mc-call-sound-hint .mc-call-enable { margin-bottom: 0; }
+.mc-call-sound-hint p { margin: 7px 0 0; }
+.mc-call-output-error { color: #ffd1ca; margin: 10px 0 0; line-height: 1.5; }
+.mc-call-notice { position: fixed; z-index: 30001; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; display: flex; align-items: center; gap: 12px; background: #163d35; color: #fff; border: 1px solid #497a69; border-radius: 14px; padding: 10px 14px; box-shadow: 0 8px 25px #0004; overflow-wrap: anywhere; }
+.mc-call-notice button { background: transparent; color: #fff; border: 0; font-size: 23px; cursor: pointer; min-width: 44px; min-height: 44px; }
+.mc-call-start { flex-shrink: 0; background: transparent; color: inherit; border: 1px solid #8ba9a2; border-radius: 10px; min-height: 36px; padding: 7px 11px; cursor: pointer; font: inherit; }
+.mc-call-card button:focus-visible, .mc-call-output select:focus-visible, .mc-call-start:focus-visible, .mc-call-notice button:focus-visible { outline: 3px solid #75dcb0; outline-offset: 3px; }
+@media (hover:hover) { .mc-call-card button:not(:disabled):hover { filter: brightness(1.12); } }
+@keyframes mc-call-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes mc-call-pulse { from { opacity: .85; transform: scale(.98); } to { opacity: 0; transform: scale(1.16); } }
+@media (max-width:600px) {
+  .mc-call-overlay { padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+  .mc-call-card { padding: 26px 16px 20px; border-radius: 22px; }
+  .mc-call-avatar { width: 94px; height: 94px; font-size: 36px; }
+  .mc-call-start { padding: 6px 8px; font-size: 12px; }
+}
+@media (max-height:500px) and (orientation:landscape) { .mc-call-card { padding-top: 18px; } .mc-call-kicker { margin-bottom: 16px; } .mc-call-avatar { width: 72px; height: 72px; font-size: 28px; margin-bottom: 12px; } }
+@media (prefers-reduced-motion: reduce) { .mc-call-card, .mc-call-card .mc-call-avatar::after { animation: none !important; } .mc-call-card button { transition: none; } }
+
+/* Step 5 — video-first display. Voice-only styling above remains unchanged. */
+.mc-call-card.mc-video-card { width: min(100%, 780px); }
+.mc-video-card[data-phase="connecting"], .mc-video-card[data-phase="connected"] { padding: 20px; }
+.mc-video-card[data-phase="connecting"] .mc-call-kicker, .mc-video-card[data-phase="connected"] .mc-call-kicker { text-align: left; margin-bottom: 12px; letter-spacing: 1.5px; }
+.mc-video-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; margin-bottom: 13px; }
+.mc-video-contact { min-width: 0; }
+.mc-video-heading h2 { font-size: 22px; }
+.mc-video-heading .mc-call-state { min-height: 0; margin: 5px 0 0; font-size: 13px; }
+.mc-video-heading .mc-call-duration { font-size: 19px; letter-spacing: .5px; margin: 0; flex-shrink: 0; background: #ffffff0d; border: 1px solid #365950; border-radius: 9px; padding: 6px 9px; }
+.mc-video-stage { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 16 / 10; max-height: 52vh; max-height: 52dvh; background: #081417; border: 1px solid #365950; border-radius: 18px; margin: 0 0 16px; }
+.mc-video-surface { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-width: 0; min-height: 0; background: #0d2023; overflow: hidden; }
+.mc-video-stage > .mc-video-surface:not(.mc-video-local) { position: absolute; inset: 0; }
+.mc-video-surface video { display: block; width: 100%; height: 100%; position: absolute; inset: 0; object-fit: contain; background: #081417; }
+.mc-video-surface[data-video-state="waiting"] video, .mc-video-surface[data-video-state="unavailable"] video, .mc-video-surface[data-video-state="blocked"] video { visibility: hidden; }
+.mc-video-surface.mc-video-local { position: absolute; z-index: 2; right: 12px; top: 12px; width: clamp(80px, 25%, 184px); height: auto; aspect-ratio: 3 / 4; max-height: 48%; box-sizing: border-box; border: 1px solid #75a28f; border-radius: 12px; box-shadow: 0 4px 18px #0009; }
+.mc-video-local video { object-fit: cover; }
+.mc-video-surface video.mc-video-mirror { transform: scaleX(-1); }
+.mc-video-label { position: absolute; z-index: 1; left: 10px; bottom: 10px; padding: 5px 9px; color: #fff; background: #071619dd; border: 1px solid #ffffff24; border-radius: 7px; max-width: calc(100% - 20px); box-sizing: border-box; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-video-local .mc-video-label { left: 5px; bottom: 5px; max-width: calc(100% - 10px); padding: 3px 6px; font-size: 10px; }
+.mc-video-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; box-sizing: border-box; background: radial-gradient(ellipse at 50% 42%, #20443d, #0d2023 70%); }
+.mc-video-initial { display: grid; place-items: center; width: 70px; height: 70px; flex-shrink: 0; border: 1px solid #628e7e; border-radius: 50%; background: #2c5b50; font-size: 28px; font-weight: 650; color: #fff; }
+.mc-video-wait { color: #d0e5dc; font-size: 13px; overflow-wrap: anywhere; }
+.mc-video-local .mc-video-placeholder { gap: 4px; padding: 5px 4px 19px; }
+.mc-video-local .mc-video-initial { width: 27px; height: 27px; font-size: 13px; }
+.mc-video-local .mc-video-wait { font-size: 10px; }
+.mc-call-card .mc-video-retry { background: #30554e; border-color: #547d71; min-height: 44px; border-radius: 10px; padding: 7px 12px; }
+.mc-video-local[data-video-state="blocked"] .mc-video-initial, .mc-video-local[data-video-state="blocked"] .mc-video-wait { display: none; }
+.mc-video-local .mc-video-retry { font-size: 11px; min-height: 34px; padding: 4px; }
+.mc-video-card .mc-call-actions button { max-width: 220px; }
+@media (max-width:600px) {
+  .mc-video-card[data-phase="connecting"], .mc-video-card[data-phase="connected"] { padding: 13px; }
+  .mc-video-card .mc-video-stage { aspect-ratio: 3 / 4; max-height: 49vh; max-height: 49dvh; border-radius: 13px; }
+  .mc-video-heading h2 { font-size: 19px; }
+  .mc-video-heading .mc-call-duration { font-size: 16px; }
+  .mc-video-surface.mc-video-local { top: 7px; right: 7px; width: 29%; border-radius: 9px; }
+  .mc-video-start { padding-inline: 5px; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .mc-video-card .mc-video-stage { aspect-ratio: 16 / 9; max-height: 48vh; max-height: 48dvh; }
+  .mc-video-surface.mc-video-local { width: 20%; }
+  .mc-video-placeholder { gap: 4px; padding: 8px; }
+  .mc-video-initial { width: 36px; height: 36px; font-size: 16px; }
+  .mc-video-local .mc-video-placeholder { padding-bottom: 15px; }
+  .mc-video-local .mc-video-initial { display: none; }
+}
+
+/* Step 6: explicit camera control, independent from microphone. */
+.mc-video-surface[data-video-state="off"] video { visibility: hidden; }
+.mc-call-card .mc-call-camera { background: #30554e; border-color: #547d71; }
+.mc-call-card .mc-call-camera[aria-pressed="true"] { background: #edf8f2; color: #16352e; border-color: #edf8f2; }
+.mc-call-camera-state { color: #b8d8cc; font-size: 13px; line-height: 1.5; margin: 7px 0 0; }
+.mc-camera-sync-error { margin-top: 10px; color: #ffd1ca; font-size: 13px; line-height: 1.5; }
+.mc-camera-sync-error .mc-call-enable { display: block; margin: 8px auto 0; }
+@media (max-width: 420px) {
+  .mc-video-card .mc-call-actions { gap: 7px; }
+  .mc-video-card .mc-call-actions button { flex: 1 1 90px; font-size: 12px; padding: 8px; }
+}
+
+/* Step 7 — camera selection; no device information leaves the browser. */
+.mc-camera-controls { text-align:left; margin-top:12px; padding:12px; background:#ffffff08; border:1px solid #365950; border-radius:12px; font-size:13px; color:#e0f0e9; }
+.mc-camera-controls label { display:flex; flex-direction:column; gap:7px; font-weight:600; }
+.mc-camera-controls select { width:100%; min-height:44px; padding:8px; box-sizing:border-box; color:#fff; background:#1b3837; color-scheme:dark; border:1px solid #64877b; border-radius:9px; font:inherit; }
+.mc-camera-switch-buttons { display:flex; flex-wrap:wrap; gap:7px; margin-top:9px; }
+.mc-call-card .mc-camera-switch-buttons button { flex:1 1 82px; background:#30554e; border-color:#547d71; padding:8px; min-height:44px; border-radius:10px; font-size:13px; }
+.mc-camera-controls select:focus-visible { outline:3px solid #75dcb0; outline-offset:3px; }
+.mc-camera-controls p { margin:8px 0 0; overflow-wrap:anywhere; }
+
+/* Step 8 — in-app window modes; media stays mounted in all modes. */
+.mc-call-topbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:0 0 14px; }
+.mc-call-topbar .mc-call-kicker { margin:0; text-align:left; flex:1 1 130px; }
+.mc-call-window-controls { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+.mc-call-card .mc-call-window-controls button { background:#25453f; border-color:#64877b; border-radius:9px; min-height:44px; padding:7px 10px; font-size:12px; line-height:1.3; }
+.mc-call-details[hidden] { display:none !important; }
+/* The full-screen mode fills the browser viewport, not the OS display. */
+.mc-call-overlay.mc-call-mode-full { padding:0; background:#102327; }
+.mc-call-mode-full .mc-video-card { width:100%; min-height:100%; margin:0; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); border:0; border-radius:0; animation:none; display:flex; flex-direction:column; }
+.mc-call-mode-full .mc-video-stage { flex: 1 0 auto; width:100%; aspect-ratio:auto; height: min(60vh, 700px); height:min(60dvh,700px); max-height:none; min-height:160px; box-sizing:border-box; }
+.mc-call-mode-full .mc-call-details { width:min(100%,640px); margin:0 auto; }
+/* No full-screen backdrop or pointer interception while the call is minimized. */
+.mc-call-overlay.mc-call-mode-mini { inset:max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto auto; width:min(278px, calc(100vw - 24px)); max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); padding:0; background:transparent; overflow:auto; pointer-events:none; border-radius:15px; }
+.mc-call-mode-mini .mc-video-card { width:100%; margin:0; padding:10px; border-radius:15px; animation:none; pointer-events:auto; box-shadow:0 6px 24px #0008; }
+.mc-call-mode-mini .mc-call-topbar { gap:4px; margin-bottom:6px; }
+.mc-call-mode-mini .mc-call-topbar .mc-call-kicker { font-size:9px; letter-spacing:.7px; flex:1 1 80px; }
+.mc-call-mode-mini .mc-call-window-controls button { padding:5px 9px; min-height:40px; }
+.mc-call-mode-mini .mc-video-heading { gap:6px; margin-bottom:7px; }
+.mc-call-mode-mini .mc-video-heading h2 { font-size:15px; }
+.mc-call-mode-mini .mc-video-heading .mc-call-state { font-size:11px; margin:2px 0 0; }
+.mc-call-mode-mini .mc-video-heading .mc-call-duration { font-size:13px; padding:4px; }
+.mc-call-mode-mini .mc-video-stage { aspect-ratio:16 / 10; max-height:35vh; max-height:35dvh; min-height:85px; border-radius:9px; margin-bottom:8px; }
+.mc-call-mode-mini .mc-video-surface.mc-video-local { width:27%; top:5px; right:5px; border-radius:6px; max-height:58%; }
+.mc-call-mode-mini .mc-video-initial { width:32px; height:32px; font-size:15px; }
+.mc-call-mode-mini .mc-video-local .mc-video-initial { display:none; }
+.mc-call-mode-mini .mc-video-placeholder { gap:4px; padding:5px; }
+.mc-call-mode-mini .mc-video-local .mc-video-placeholder { padding-bottom:14px; }
+.mc-call-mode-mini .mc-video-wait { font-size:11px; }
+.mc-call-mode-mini .mc-video-local .mc-video-wait { font-size:9px; }
+.mc-call-mode-mini .mc-video-label { font-size:10px; padding:3px 6px; bottom:4px; left:4px; }
+.mc-call-mode-mini .mc-call-actions { gap:5px; flex-wrap:wrap; }
+.mc-call-mode-mini .mc-call-actions button { min-width:0; flex:1 1 70px; font-size:11px; min-height:44px; padding:5px; border-radius:8px; }
+.mc-call-mode-mini .mc-call-enable { margin-bottom:8px; }
+@media (max-height:430px) { .mc-call-mode-mini .mc-video-stage { max-height:27vh; max-height:27dvh; } }
+
+.mc-call-overlay.mc-call-mode-mini.mc-call-mini-left { left:max(12px, env(safe-area-inset-left)); right:auto; }
+.mc-call-mode-mini .mc-call-topbar .mc-call-kicker { margin:0; }
+
+/* Consent prompt: keep existing voice controls available during upgrade. */
+.mc-upgrade { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #46756a; border-radius: 12px; background: #1c3735; color: #e2f3ec; text-align: center; }
+.mc-upgrade p { margin: 6px 0; font-size: .88rem; }
+.mc-upgrade-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.mc-upgrade-actions button { padding:9px 14px; border-radius:8px; cursor:pointer; }
+
+/* Step 10 — local outgoing quality and estimated network state. */
+.mc-video-quality { width:100%; box-sizing:border-box; padding:10px 12px; margin:0 0 12px; text-align:left; color:#dceee6; border:1px solid #365950; border-radius:12px; background:#1b3837; font-size:13px; }
+.mc-quality-summary { display:flex; flex-wrap:wrap; gap:7px; align-items:center; font-weight:600; }
+.mc-quality-dot { width:9px; height:9px; border-radius:50%; background:#9aaca6; flex:none; }
+.mc-video-quality[data-network="good"] .mc-quality-dot { background:#75dcb0; }
+.mc-video-quality[data-network="fair"] .mc-quality-dot { background:#f2c56b; }
+.mc-video-quality[data-network="poor"] .mc-quality-dot { background:#ff968b; }
+.mc-quality-target { margin-left:auto; }
+.mc-quality-details label { display:flex; flex-direction:column; gap:6px; margin-top:9px; }
+.mc-quality-details select { box-sizing:border-box; width:100%; min-height:44px; padding:8px; border-radius:8px; border:1px solid #64877b; color:#fff; background:#102b2b; color-scheme:dark; font:inherit; }
+.mc-quality-details select:focus-visible { outline:3px solid #75dcb0; outline-offset:2px; }
+.mc-quality-details p { margin:6px 0 0; line-height:1.4; overflow-wrap:anywhere; }
+.mc-quality-note { color:#b3cfc3; font-size:12px; }
+.mc-call-mode-full .mc-video-quality { width:min(100%,640px); margin:0 auto 12px; }
+.mc-call-mode-mini .mc-video-quality { padding:5px 8px; margin:0 0 6px; font-size:11px; }
+
+/* Step 12 — controls first, compact optional diagnostics. */
+.mc-video-card .mc-call-actions { margin-bottom: 12px; gap: 8px; }
+.mc-video-card .mc-call-actions button { min-width: 0; }
+.mc-video-card .mc-video-stage { border-color: #517a6e; box-shadow: 0 8px 24px #0004; }
+.mc-video-card .mc-video-quality { margin: 0 0 10px; }
+.mc-quality-details summary { cursor: pointer; padding: 11px 0 3px; color: #dceee6; line-height: 1.4; }
+.mc-quality-details summary:focus-visible { outline: 3px solid #75dcb0; outline-offset: 3px; border-radius: 4px; }
+.mc-quality-details .mc-connection-path { color: #bfe6d4; padding: 7px 9px; border: 1px solid #52786c; border-radius: 8px; }
+.mc-call-mode-mini .mc-video-card .mc-call-actions { margin-bottom: 6px; }
+@media (max-width: 420px) {
+  .mc-video-card .mc-call-actions button { flex: 1 1 88px; min-height: 44px; }
+  .mc-video-card .mc-video-quality { padding: 8px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .mc-video-card[data-phase="connected"] .mc-video-stage { max-height: 43vh; max-height: 43dvh; }
+  .mc-call-mode-mini .mc-video-card[data-phase="connected"] .mc-video-stage { max-height: 27vh; max-height: 27dvh; }
+}
+
+/* WhatsApp-inspired video layout. Scoped to video calls; voice styling stays intact. */
+.mc-wa-video-overlay { background: #0b141a; font-family: system-ui, sans-serif; }
+.mc-wa-video-overlay .mc-video-card { background: #0b141a; border-color: #27363d; box-shadow: none; }
+.mc-wa-video-overlay:not(.mc-call-mode-mini) .mc-video-card:is([data-phase="connecting"],[data-phase="connected"]) {
+  display: flex; flex-direction: column; width: min(100%, 1060px); height: 100%; min-height: 0; margin: 0 auto; padding: 12px; border-radius: 20px; overflow: auto; animation: none;
+}
+.mc-wa-video-overlay.mc-call-mode-full .mc-video-card:is([data-phase="connecting"],[data-phase="connected"]) { width: 100%; border: 0; border-radius: 0; }
+.mc-wa-video-overlay:not(.mc-call-mode-mini) .mc-call-topbar { flex: 0 0 auto; margin: 0 0 6px; }
+.mc-wa-video-overlay .mc-call-topbar .mc-call-kicker { color: #a7b9bd; font-size: 10px; letter-spacing: 1.4px; margin: 0; }
+.mc-wa-video-overlay .mc-call-card .mc-call-window-controls button { background: #202c33; border-color: #37464e; border-radius: 22px; }
+.mc-wa-video-overlay:not(.mc-call-mode-mini) .mc-video-heading { flex: none; margin: 3px 0 9px; padding: 0 4px; }
+.mc-wa-video-overlay .mc-video-heading .mc-call-duration { border: 0; background: #202c33; border-radius: 18px; font-size: 15px; }
+.mc-wa-video-overlay:not(.mc-call-mode-mini) .mc-video-card .mc-video-stage {
+  flex: 1 0 150px; width: 100%; min-height: 150px; height: auto; max-height: none; aspect-ratio: auto; margin: 0 0 10px; border: 0; box-shadow: none; border-radius: 14px; background: #060b0e;
+}
+.mc-wa-video-overlay .mc-video-surface, .mc-wa-video-overlay .mc-video-surface video { background: #060b0e; }
+.mc-wa-video-overlay .mc-video-placeholder { background: radial-gradient(ellipse at center, #263b41, #0b141a 75%); }
+.mc-wa-video-overlay .mc-video-initial { background: #294b45; border-color: #3e6458; }
+.mc-wa-video-overlay:not(.mc-call-mode-mini) .mc-video-surface.mc-video-local { top: 12px; right: 12px; width: clamp(75px, 25%, 155px); max-height: 48%; border: 1px solid #ffffff60; border-radius: 12px; }
+.mc-wa-video-overlay .mc-video-label { border: 0; background: #0008; border-radius: 16px; }
+.mc-wa-video-overlay .mc-video-card .mc-call-actions { flex: none; gap: clamp(8px, 3vw, 26px); margin: 0 0 7px; padding: 5px 0; flex-wrap: nowrap; }
+.mc-wa-video-overlay .mc-video-card .mc-call-actions > button {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; flex: 0 1 82px; min-width: 0; max-width: 82px; min-height: 48px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #fff; font-size: 11px; line-height: 1.2;
+}
+.mc-wa-control-circle { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 50%; background: #26343c; color: #fff; }
+.mc-wa-glyph { display: block; width: 25px; height: 25px; }
+.mc-wa-control-label { white-space: normal; overflow-wrap: anywhere; }
+.mc-wa-video-overlay .mc-call-actions > .mc-call-end .mc-wa-control-circle { background: #e63d4f; }
+.mc-wa-video-overlay .mc-call-actions > .mc-call-accept .mc-wa-control-circle { background: #18a957; }
+.mc-wa-video-overlay .mc-call-actions > button[aria-pressed="true"] .mc-wa-control-circle { background: #f2f5f6; color: #17242b; }
+.mc-wa-video-overlay .mc-video-quality { flex: none; background: #141f25; border-color: #27363d; padding: 7px 10px; margin: 0 0 4px; font-size: 12px; max-height: 26vh; overflow: auto; }
+.mc-wa-video-overlay .mc-quality-details summary { padding: 5px 0 2px; }
+.mc-wa-video-overlay .mc-call-card .mc-wa-options-toggle { flex: none; align-self: center; min-height: 44px; margin: 0; padding: 5px 15px; color: #a8c7bf; background: transparent; border: 0; font-size: 12px; }
+.mc-wa-video-overlay .mc-call-details { flex: none; max-height: 30vh; overflow: auto; padding: 0 6px 10px; margin: 0 auto; width: min(100%, 640px); box-sizing: border-box; }
+.mc-wa-video-overlay .mc-call-details[hidden] { display: none !important; }
+.mc-wa-video-overlay .mc-call-camera-state, .mc-wa-video-overlay .mc-call-mic-state { margin: 5px 0; }
+.mc-wa-video-overlay .mc-call-card .mc-call-enable { flex: none; }
+.mc-wa-video-overlay.mc-call-mode-mini .mc-video-card .mc-call-actions { gap: 5px; }
+.mc-wa-video-overlay.mc-call-mode-mini .mc-wa-control-circle { width: 42px; height: 42px; }
+.mc-wa-video-overlay.mc-call-mode-mini .mc-wa-glyph { width: 20px; height: 20px; }
+.mc-wa-video-overlay.mc-call-mode-mini .mc-video-card .mc-call-actions > button { min-height: 44px; font-size: 10px; }
+.mc-wa-video-overlay:not(.mc-call-mode-mini) .mc-video-card:not([data-phase="connecting"]):not([data-phase="connected"]) { width: min(100%, 440px); background: radial-gradient(ellipse at 50% 20%, #25463f, #0b141a 68%); }
+.mc-wa-video-overlay .mc-video-card[data-phase="incoming"] .mc-call-actions { flex-direction: row-reverse; }
+@media (max-width: 600px) {
+  .mc-wa-video-overlay:not(.mc-call-mode-mini) { padding: max(4px,env(safe-area-inset-top)) 0 max(4px,env(safe-area-inset-bottom)); }
+  .mc-wa-video-overlay:not(.mc-call-mode-mini) .mc-video-card:is([data-phase="connecting"],[data-phase="connected"]) { padding: 8px; border: 0; border-radius: 0; }
+  .mc-wa-video-overlay:not(.mc-call-mode-mini) .mc-video-card:not([data-phase="connecting"]):not([data-phase="connected"]) { width: 100%; min-height: 100%; border: 0; border-radius: 0; display: flex; flex-direction: column; justify-content: center; margin: 0; }
+  .mc-wa-video-overlay .mc-video-card:not([data-phase="connecting"]):not([data-phase="connected"]) .mc-call-actions { margin-top: 24px; }
+  .mc-wa-video-overlay .mc-video-heading h2 { font-size: 18px; }
+  .mc-wa-video-overlay .mc-wa-control-circle { width: 49px; height: 49px; }
+  .mc-wa-video-overlay .mc-wa-glyph { width: 22px; height: 22px; }
+  .mc-wa-video-overlay:not(.mc-call-mode-mini) .mc-video-surface.mc-video-local { top: 8px; right: 8px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .mc-wa-video-overlay:not(.mc-call-mode-mini) { padding: 4px; }
+  .mc-wa-video-overlay:not(.mc-call-mode-mini) .mc-video-card:is([data-phase="connecting"],[data-phase="connected"]) { padding: 6px; }
+  .mc-wa-video-overlay:not(.mc-call-mode-mini) .mc-video-card .mc-video-stage { flex-basis: 95px; min-height: 95px; margin-bottom: 4px; }
+  .mc-wa-video-overlay .mc-wa-control-circle { width: 40px; height: 40px; }
+  .mc-wa-video-overlay .mc-wa-glyph { width: 20px; height: 20px; }
+  .mc-wa-video-overlay .mc-video-card .mc-call-actions { padding: 0; margin: 0 0 4px; }
+  .mc-wa-video-overlay .mc-call-card .mc-wa-options-toggle { min-height: 36px; }
+}

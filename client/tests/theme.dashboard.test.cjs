@@ -1,0 +1,13 @@
+const test=require('node:test'); const assert=require('node:assert/strict');
+const fs=require('node:fs'); const path=require('node:path'); const os=require('node:os');
+const {plan,install}=require('../scripts/installDashboardTheme.cjs');
+const css=fs.readFileSync(path.join(__dirname,'../src/theme/dashboardTheme.css'),'utf8');
+const main="import './theme/startTheme.js';\nimport App from './App.jsx';\nregisterPushWorker();\nstartPwaUpdate();\n";
+test('preserves existing entry point',()=>assert.equal(plan(main).replace("\nimport './theme/dashboardTheme.css';",''),main));
+test('idempotent import',()=>assert.equal(plan(plan(main)),plan(main)));
+test('missing foundation rejected',()=>assert.throws(()=>plan('createRoot();'),/Step 1/));
+test('backup and repeat install',()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'mc-theme-'));try{fs.mkdirSync(path.join(root,'src/theme'),{recursive:true}); for(const f of ['theme.css','dashboardTheme.css'])fs.writeFileSync(path.join(root,'src/theme',f),''); const entry=path.join(root,'src/main.jsx');fs.writeFileSync(entry,main);install(root);install(root);assert.equal(fs.readFileSync(entry+'.theme3.bak','utf8'),main);assert.equal(fs.readFileSync(entry,'utf8'),plan(main));}finally{fs.rmSync(root,{recursive:true,force:true});}});
+test('every selector explicitly dark scoped',()=>{const clean=css.replace(/\/\*[\s\S]*?\*\//g,''); for(const block of clean.split('}').filter(s=>s.trim())){const selector=block.split('{')[0]; assert.match(selector.trim(),/^:root\[data-theme="dark"\] #root \.dashboard/); assert.equal((selector.match(/:root\[data-theme="dark"\]/g)||[]).length,selector.split('\n').filter(l=>l.trim()).length);}});
+test('sidebar search and navigation selectors present',()=>{for(const s of ['.sidebar-header','.search-container input::placeholder','.mc-history-open','.archive-section-button','.pinned-chat-row','.chat-mute-button','.user-details h4'])assert.ok(css.includes(s),s);});
+test('welcome background does not target active chat',()=>{assert.ok(css.includes('.chat-area:has(> .welcome-screen)'));assert.ok(!css.includes('.messages-container'));assert.ok(!css.includes('.message-bubble'));});
+test('no layout geometry override',()=>assert.doesNotMatch(css,/\b(?:width|height|display|position|padding|margin|overflow|flex|grid)\s*:/));

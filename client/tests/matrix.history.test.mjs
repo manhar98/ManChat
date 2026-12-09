@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readHistory,searchHistory,loadOlder} from '../src/matrix/history.mjs';
+const alice='@alice:manchat.test',bob='@bob:manchat.test';
+function event(id='$a',sender=bob,wire='m.room.encrypted',locked=false,redacted=false){return {getId:()=>id,getSender:()=>sender,getWireType:()=>wire,getType:()=>locked?'m.room.encrypted':'m.room.message',getContent:()=>({msgtype:'m.text',body:'કેમ છો Hello'}),isDecryptionFailure:()=>locked,isRedacted:()=>redacted};}
+function room(events=[],membership='join'){return {getMyMembership:()=>membership,getLiveTimeline:()=>({getEvents:()=>events}),currentState:{getStateEvents:()=>({getContent:()=>({algorithm:'m.megolm.v1.aes-sha2'})})}};}
+test('deduplicate event IDs',()=>assert.equal(readHistory(room([event(),event()]),alice).length,1));
+test('reject plaintext and other senders',()=>assert.deepEqual(readHistory(room([event('$a',bob,'m.room.message'),event('$b','@mallory:manchat.test')]),alice),[]));
+test('redacted and pending events excluded',()=>assert.deepEqual(readHistory(room([event('$a',bob,'m.room.encrypted',false,true),{...event('$b'),status:'sending'}]),alice),[]));
+test('not joined excludes history',()=>assert.deepEqual(readHistory(room([event()],'leave'),alice),[]));
+test('search local Unicode text, not locked messages',()=>{const rows=readHistory(room([event(),event('$b',bob,'m.room.encrypted',true)]),alice);assert.equal(searchHistory(rows,'HELLO').length,1);assert.equal(searchHistory(rows,'કેમ').length,1);assert.equal(searchHistory(rows,'waiting').length,0);});
+test('pagination checks membership and requests 30 events',async()=>{const r=room([event()]);let calls=0;const c={getRoom:()=>r,getSyncState:()=> 'SYNCING',getCrypto:()=>({isEncryptionEnabledInRoom:async()=>true}),getJoinedRoomMembers:async()=>({joined:{[alice]:{},[bob]:{}}}),scrollback:async(rr,n)=>{assert.equal(rr,r);assert.equal(n,30);calls++;}};assert.equal((await loadOlder(c,'!room',alice)).length,1);assert.equal(calls,1);c.getSyncState=()=> 'RECONNECTING';await assert.rejects(loadOlder(c,'!room',alice));assert.equal(calls,1);});

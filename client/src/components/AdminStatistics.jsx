@@ -1,0 +1,9 @@
+import {useEffect,useState} from 'react';
+import {fetchStatistics} from '../security/adminStatistics.mjs';
+export default function AdminStatistics({api,accountId}) {
+ const [state,setState]=useState({data:null,error:''});
+ const [revision,setRevision]=useState(0),[days,setDays]=useState(7);
+ useEffect(()=>{const controller=new AbortController();fetchStatistics({api,accountId,signal:controller.signal}).then(data=>{if(!controller.signal.aborted)setState({data,error:''});}).catch(e=>{if(!controller.signal.aborted)setState({data:null,error:e.message});});return()=>controller.abort();},[api,accountId,revision]);
+ const s=state.data, rows=s?.growth.slice(-days)||[], max=Math.max(1,...rows.map(r=>r.count));
+ return <section aria-label="Dashboard statistics"><button type="button" onClick={()=>{setState({data:null,error:''});setRevision(v=>v+1);}}>Refresh statistics</button>{state.error?<p role="alert">{state.error}</p>:!s?<p role="status">Loading statistics…</p>:<><p>Snapshot: {new Date(s.asOf).toLocaleString()} · Registration dates UTC</p><div className="mc-admin-cards">{[['Total users',s.users],['Online flag',s.online],['Offline flag',s.offline],['Blocked accounts',s.blocked],['Total groups',s.groups],['Total stored messages',s.totalMessages],['New registrations today (UTC)',s.todayRegistrations]].map(([name,value])=><article key={name}><span>{name}</span><strong>{value.toLocaleString()}</strong></article>)}</div><div className="mc-admin-panel"><h4>User registrations</h4><div><button type="button" aria-pressed={days===7} onClick={()=>setDays(7)}>7 days</button> <button type="button" aria-pressed={days===30} onClick={()=>setDays(30)}>30 days</button></div><div className="mc-admin-growth">{rows.map(r=><div key={r.date}><span>{r.date}</span><progress value={r.count} max={max} aria-label={r.date}/><strong>{r.count}</strong></div>)}</div></div></>}</section>;
+}

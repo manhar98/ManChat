@@ -1,0 +1,10 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const os=require('node:os');
+const {integrate,install}=require('../scripts/installThemeSettings.cjs');
+const fixture='import InstallManChat from "./InstallManChat.jsx";\n<section className="mc-push-settings"><button>Test notification</button><InstallManChat /></section>';
+test('preserves notification and install controls',()=>{const out=integrate(fixture);assert.ok(out.includes(fixture.replace('<InstallManChat />','<ThemeSettings />\n<InstallManChat />')));});
+test('idempotent',()=>{const out=integrate(fixture);assert.equal(integrate(out),out);});
+test('unexpected anchor rejected',()=>assert.throws(()=>integrate('<section />')));
+test('duplicate anchor rejected',()=>assert.throws(()=>integrate(fixture+'<InstallManChat />')));
+test('partial installation rejected',()=>assert.throws(()=>integrate(fixture+'<ThemeSettings />')));
+test('backup and repeat installation',()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'mc-theme-'));try{for(const rel of ['src/components/ThemeSettings.jsx','src/components/ThemeSettings.css','src/theme/useTheme.js','src/components/PushNotificationSettings.jsx']){const f=path.join(root,rel);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,rel.endsWith('PushNotificationSettings.jsx')?fixture:'');}assert.equal(install(root),true);assert.equal(install(root),false);assert.equal(fs.readFileSync(path.join(root,'src/components/PushNotificationSettings.jsx.theme2.bak'),'utf8'),fixture);}finally{fs.rmSync(root,{recursive:true,force:true});}});
+test('uses foundation preference and accessible radios',()=>{const src=fs.readFileSync(path.join(__dirname,'../src/components/ThemeSettings.jsx'),'utf8');for(const value of ['light','dark','system'])assert.ok(src.includes(`'${value}'`));assert.match(src,/checked=\{preference === value\}/);assert.match(src,/setTheme\(value\)/);assert.match(src,/type="radio"/);});

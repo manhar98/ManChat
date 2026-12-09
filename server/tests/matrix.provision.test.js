@@ -1,0 +1,13 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const {provision}=require('../services/matrixProvisionService');const {makeMatrixAdmin}=require('../services/matrixAdminService');
+const env={MATRIX_ADMIN_TOKEN:'test-only',MATRIX_SERVER_NAME:'manchat.test'};
+const pass='example-test-password';
+function fixture(existing=null){const calls=[];return {calls,args:{account:'a'.repeat(24),password:pass,Mapping:{findOne:()=>({lean:async()=>existing}),create:async row=>calls.push(['map',row])},admin:{createOrdinary:async(id,p)=>calls.push(['create',id,p]),suspend:async(id,state)=>calls.push(['suspend',id,state])},assertActive:async()=>{}}};}
+test('new random identity mapped without password',async()=>{const f=fixture();const r=await provision(f.args);assert.match(r.matrixUserId,/^@mc_[a-f0-9]{48}:manchat\.test$/);assert.equal(r.created,true);assert.deepEqual(f.calls[1][1],{account:f.args.account,matrixUserId:r.matrixUserId});});
+test('existing mapping preserved',async()=>{const f=fixture({matrixUserId:'@alice:manchat.test'});assert.deepEqual(await provision(f.args),{matrixUserId:'@alice:manchat.test',created:false});assert.equal(f.calls.length,0);});
+test('weak password rejected',async()=>{const f=fixture();f.args.password='short';await assert.rejects(provision(f.args));assert.equal(f.calls.length,0);});
+test('blocked session rejected before creation',async()=>{const f=fixture();f.args.assertActive=async()=>{throw Error('blocked')};await assert.rejects(provision(f.args));assert.equal(f.calls.length,0);});
+test('mapping failure suspends created identity',async()=>{const f=fixture();f.args.Mapping.create=async()=>{throw Error('duplicate')};await assert.rejects(provision(f.args));assert.deepEqual(f.calls[1],['suspend',f.calls[0][1],true]);});
+test('existing Synapse user never updated',async()=>{let count=0;const admin=makeMatrixAdmin(env,async()=>{count++;return {status:200}});await assert.rejects(admin.createOrdinary('@mc_test:manchat.test',pass));assert.equal(count,1);});
+test('new account uses admin false and requires 201',async()=>{const calls=[];const admin=makeMatrixAdmin(env,async(url,o)=>{calls.push(o);return o.method==='GET'?{status:404,json:async()=>({errcode:'M_NOT_FOUND'})}:{status:201};});await admin.createOrdinary('@mc_test:manchat.test',pass);assert.deepEqual(JSON.parse(calls[1].body),{password:pass,admin:false});});
+test('unexpected modification response rejected',async()=>{const admin=makeMatrixAdmin(env,async(url,o)=>o.method==='GET'?{status:404,json:async()=>({errcode:'M_NOT_FOUND'})}:{status:200});await assert.rejects(admin.createOrdinary('@mc_test:manchat.test',pass));});

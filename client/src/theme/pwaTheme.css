@@ -1,0 +1,14 @@
+/* Only notification and PWA surfaces; leave chat and call layouts alone. */
+:root[data-theme="dark"] .mc-push-dialog,
+:root[data-theme="dark"] .mc-push-settings { background:var(--mc-surface); color:var(--mc-text); }
+:root[data-theme="dark"] .mc-push-dialog .mc-push-settings button { background:var(--mc-panel); color:var(--mc-text); border-color:var(--mc-border); }
+:root[data-theme="dark"] .mc-push-options { background:var(--mc-panel); color:var(--mc-text); }
+:root[data-theme="dark"] .mc-push-options input { accent-color:var(--mc-accent); }
+:root[data-theme="dark"] .mc-push-settings small { color:var(--mc-muted); }
+:root[data-theme="dark"] .mc-install-panel { border-color:var(--mc-border); }
+:root[data-theme="dark"] .mc-install-help { color:var(--mc-muted); }
+:root[data-theme="dark"] .mc-update-banner { background:var(--mc-panel); color:var(--mc-text); border:1px solid var(--mc-border); }
+:root[data-theme="dark"] .mc-update-banner button { background:var(--mc-surface); color:var(--mc-accent); border-color:var(--mc-border); }
+:root[data-theme="dark"] #mc-offline-status { background:var(--mc-panel)!important; color:var(--mc-text)!important; }
+:root[data-theme="dark"] #mc-offline-status button { background:var(--mc-surface)!important; color:var(--mc-accent)!important; }
+:root[data-theme="dark"] :is(.mc-push-dialog,.mc-update-banner,#mc-offline-status) button:focus-visible { outline:2px solid var(--mc-accent); outline-offset:2px; }

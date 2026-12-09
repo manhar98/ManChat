@@ -1,0 +1,31 @@
+/* ManChat PWA layout — only the signed-in dashboard is constrained. */
+#root:has(.dashboard) { width:100%; max-width:none; margin:0; border:0; min-height:0; }
+body:has(#root .dashboard) { margin:0; overflow:hidden; }
+#root .dashboard {
+  box-sizing:border-box;
+  width:100%; height:100vh; height:100dvh; min-height:0;
+  padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  overflow:hidden;
+}
+#root .dashboard .sidebar, #root .dashboard .chat-area { min-height:0; }
+#root .dashboard .chat-area { min-width:0; }
+#root .dashboard .users-list, #root .dashboard .messages-container { min-height:0; overflow-y:auto; overscroll-behavior-y:contain; }
+#root .dashboard .sidebar-header, #root .dashboard .chat-header, #root .dashboard .message-input-area { flex-shrink:0; }
+#root .dashboard .mc-header-brand { display:flex; align-items:center; min-width:0; }
+#root .dashboard .mc-header-brand h2 { white-space:nowrap; }
+@media (max-width:650px) {
+  #root .dashboard .sidebar { width:100%; min-width:0; }
+  #root .dashboard.chat-selected .chat-area { min-width:0; width:100%; }
+  #root .dashboard .sidebar-header { gap:4px; padding-inline:8px; }
+  #root .dashboard .header-actions { gap:2px; }
+  #root .dashboard .header-actions > button { min-height:32px; }
+  #root .dashboard .message-input-area input:not([type=file]) { min-width:0; font-size:16px; }
+}
+@media (max-width:360px) {
+  #root .dashboard .sidebar-header { padding-inline:4px; gap:2px; }
+  #root .dashboard .mc-header-brand h2 { font-size:14px; }
+  #root .dashboard .header-actions { gap:0; }
+}
+@media (display-mode:standalone) {
+  #root .dashboard { overscroll-behavior:none; }
+}

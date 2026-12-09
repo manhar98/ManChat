@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#075e54">
+  <title>ManChat — Offline</title>
+  <style>
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      background: #efeae2;
+      color: #075e54;
+      font: 16px system-ui, sans-serif;
+      padding: 24px
+    }
+
+    main {
+      text-align: center;
+      max-width: 400px
+    }
+
+    a {
+      display: inline-block;
+      background: #075e54;
+      color: white;
+      padding: 12px 26px;
+      border-radius: 10px;
+      text-decoration: none
+    }
+
+    p {
+      color: #43534e;
+      line-height: 1.6
+    }
+
+    svg {
+      width: 76px;
+      height: 76px
+    }
+  </style>
+<!-- ManChat theme7 offline --><style>html[data-theme="dark"]{color-scheme:dark}html[data-theme="dark"] body{background:#0b141a;color:#25d366}html[data-theme="dark"] p{color:#aebac1}html[data-theme="dark"] a{background:#005c4b;color:#fff} @media(prefers-color-scheme:dark){html:not([data-theme]) body{background:#0b141a;color:#25d366}html:not([data-theme]) p{color:#aebac1}html:not([data-theme]) a{background:#005c4b;color:#fff}}</style><script>(function(){var m=window.matchMedia('(prefers-color-scheme: dark)');function apply(){var p;try{p=localStorage.getItem('manchat.theme.v1')}catch(e){}var d=p==='dark'||(p!=='light'&&m.matches);document.documentElement.dataset.theme=d?'dark':'light';var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=d?'#202c33':'#075e54'}apply();m.addEventListener('change',apply);window.addEventListener('storage',apply)})();</script></head>
+
+<body>
+  <main><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+      <path d="M8 22Q32 2 56 22M17 32Q32 19 47 32M25 42Q32 36 39 42M9 8L55 54" />
+      <circle cx="32" cy="51" r="2" />
+    </svg>
+    <h1>You're offline</h1>
+    <p>Check your internet connection to continue using ManChat. Messages and calls require a connection.</p><a
+      href="/">Try Again</a>
+  </main>
+</body>
+
+</html>

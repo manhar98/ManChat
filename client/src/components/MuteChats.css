@@ -1,0 +1,23 @@
+/* Private chat mute settings and in-app notification sound */
+.mute-sound-settings { padding: 6px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #f7faf8; }
+.mute-sound-settings button { font: inherit; font-size: 12px; border: 1px solid #c9dcd2; background: #fff; color: #075e54; border-radius: 7px; padding: 6px 9px; cursor: pointer; }
+.mute-sound-settings small, .mute-error { font-size: 12px; overflow-wrap: anywhere; }
+.mute-error { color: #b42318; }
+.chat-mute-button { flex: 0 0 32px; width: 32px; height: 32px; align-self: center; margin-right: 5px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 50%; background: transparent; cursor: pointer; font-size: 15px; color: #667781; }
+.chat-mute-button.is-muted { background: #e7f5ec; border-color: #a8d5c1; color: #075e54; }
+.chat-mute-button:hover:not(:disabled) { background: #e9edef; }
+.mute-dialog button:disabled, .chat-mute-button:disabled, .mute-sound-settings button:disabled { opacity: .5; cursor: default; }
+.mute-overlay { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.38); }
+.mute-dialog { width: min(100%, 380px); max-height: 90vh; overflow: auto; box-sizing: border-box; padding: 22px; border-radius: 16px; background: #fff; color: #172b25; box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+.mute-dialog h3 { margin: 0 0 8px; font-size: 19px; color: #075e54; }
+.mute-dialog p { margin: 6px 0 14px; overflow-wrap: anywhere; }
+.mute-dialog fieldset { border: 0; padding: 0; margin: 0; }
+.mute-dialog legend { font-size: 12px; color: #52636b; margin-bottom: 8px; }
+.mute-dialog label { display: flex; align-items: center; gap: 10px; padding: 12px 4px; cursor: pointer; }
+.mute-dialog input[type=radio] { accent-color: #128c7e; width: 18px; height: 18px; }
+.mute-active-label { color: #075e54; font-size: 13px; }
+.mute-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.mute-dialog-actions button { border: 1px solid #d6e5dc; border-radius: 8px; padding: 9px 12px; color: #075e54; background: #fff; font: inherit; cursor: pointer; }
+.mute-dialog-actions .mute-save { background: #075e54; border-color: #075e54; color: #fff; }
+.chat-mute-button:focus-visible, .mute-dialog button:focus-visible, .mute-sound-settings button:focus-visible { outline: 2px solid #128c7e; outline-offset: 2px; }
+@media (max-width: 650px) { .chat-mute-button { flex-basis: 28px; width: 28px; height: 28px; margin-right: 3px; } .mute-dialog { padding: 18px; } }

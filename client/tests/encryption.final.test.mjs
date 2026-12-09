@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto as crypto} from 'node:crypto';
+import {createLabKey,encryptLabMessage,decryptLabMessage} from '../src/security/messageEncryptionLab.mjs';
+import {readLabMessage,fingerprintDirectoryKey} from '../src/security/messageDecryptionLab.mjs';
+import {encryptLabFile,decryptLabFile,createFileLabKey} from '../src/security/fileEncryptionLab.mjs';
+import {createGroupLab} from '../src/security/groupEncryptionLab.mjs';
+import {createDeviceTrustLab} from '../src/security/deviceVerificationLab.mjs';
+import {getDirectoryPublicKey} from '../src/security/publicKeyDirectory.mjs';
+const account='a'.repeat(24);
+function store(){const rows=new Map();return {rows,get:id=>rows.get(id),add:(id,value)=>rows.set(id,value)};}
+test('public directory key matches independent fingerprint; private key cannot be exported',async()=>{const s=store();const key=await getDirectoryPublicKey({accountId:account,crypto,store:s});const fp=await fingerprintDirectoryKey(key,crypto);assert.equal(fp.length,43);assert.equal('d' in key,false);await assert.rejects(crypto.subtle.exportKey('pkcs8',[...s.rows.values()][0].privateKey));});
+test('message envelope survives JSON transport without exposing original text',async()=>{const k=await createLabKey(crypto);const msg='નમસ્તે ManChat 🔐';const envelope=JSON.stringify(await encryptLabMessage(k,msg,crypto));assert.equal(envelope.includes(msg),false);assert.equal(await decryptLabMessage(k,JSON.parse(envelope),crypto),msg);});
+test('invalid envelope fails closed without plaintext fallback',async()=>{const k=await createLabKey(crypto);assert.deepEqual(await readLabMessage(k,{text:'secret'},crypto),{ok:false,code:'DECRYPTION_FAILED'});});
+test('message and file authentication contexts are separated even with same key',async()=>{const k=await createLabKey(crypto);const e=await encryptLabMessage(k,'hello',crypto);const iv=Buffer.from(e.iv,'base64');const body=Buffer.from(e.ciphertext,'base64');const forged=Uint8Array.from(Buffer.concat([Buffer.from([77,67,70,1]),iv,body]));await assert.rejects(decryptLabFile(k,forged,crypto));});
+test('file round trip rejects unrelated key',async()=>{const k=await createFileLabKey(crypto);const data=Uint8Array.of(0,255,42);const e=await encryptLabFile(k,data,crypto);assert.deepEqual(await decryptLabFile(k,e,crypto),data);await assert.rejects(decryptLabFile(await createFileLabKey(crypto),e,crypto));});
+test('rotated group excludes removed member and old key cannot decrypt new epoch',async()=>{const g=await createGroupLab('g',['a','b'],crypto);const old=g.keyFor('b');await g.rotate(['a','c']);assert.throws(()=>g.keyFor('b'));const e=await g.encrypt('a','new',);const aad=new TextEncoder().encode(JSON.stringify(['manchat-group-lab-v1','g',e.epoch,e.sender]));await assert.rejects(crypto.subtle.decrypt({name:'AES-GCM',iv:e.iv,additionalData:aad,tagLength:128},old,e.ciphertext));assert.equal(await g.decrypt('c',e),'new');});
+test('device pin rejects substitution and revocation persists within registry',async()=>{const a=await getDirectoryPublicKey({accountId:account,crypto,store:store()});const b=await getDirectoryPublicKey({accountId:account,crypto,store:store()});const l=createDeviceTrustLab(crypto);assert.equal((await l.verify(account,'phone',a,await fingerprintDirectoryKey(a,crypto))).ok,true);assert.equal((await l.check(account,'phone',b)).code,'KEY_CHANGED');l.revoke(account,'phone');assert.equal((await l.check(account,'phone',a)).code,'DEVICE_REVOKED');});
+test('documented limitation: replay is accepted by local message lab (not production safe)',async()=>{const k=await createLabKey(crypto);const e=await encryptLabMessage(k,'repeat',crypto);assert.equal(await decryptLabMessage(k,e,crypto),'repeat');assert.equal(await decryptLabMessage(k,e,crypto),'repeat');});

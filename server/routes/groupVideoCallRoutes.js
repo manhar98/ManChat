@@ -1,0 +1,11 @@
+const express = require('express');
+const protect = require('../middleware/authMiddleware');
+const controller = require('../controllers/groupVideoCallController');
+const router = express.Router();
+router.use(protect);
+router.get('/:groupId/eligible-members', controller.getEligibleMembers);
+router.post('/:groupId/prepare', controller.validateCallRequest);
+router.get('/:groupId/active', controller.getActiveCall);
+router.get('/:groupId/history', controller.getGroupCallHistory);
+router.get('/:groupId/calls/:callId', controller.getGroupCallDetails);
+module.exports = router;

@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {createGroupLab} from '../src/security/groupEncryptionLab.mjs';
+const make=()=>createGroupLab('college',['alice','bob'],webcrypto);
+const rawDecrypt=(key,e)=>webcrypto.subtle.decrypt({name:'AES-GCM',iv:e.iv,additionalData:new TextEncoder().encode(JSON.stringify(['manchat-group-lab-v1',e.groupId,e.epoch,e.sender])),tagLength:128},key,e.ciphertext);
+test('member round trip Unicode',async()=>{const g=await make(); assert.equal(await g.decrypt('bob',await g.encrypt('alice','કેમ છો? 😊')),'કેમ છો? 😊');});
+test('non-extractable key',async()=>{const g=await make(); assert.equal(g.keyFor('alice').extractable,false); await assert.rejects(webcrypto.subtle.exportKey('raw',g.keyFor('alice')));});
+test('outsider access denied',async()=>{const g=await make(); assert.throws(()=>g.keyFor('eve')); await assert.rejects(g.encrypt('eve','x')); await assert.rejects(g.decrypt('eve',await g.encrypt('alice','x')));});
+test('rotation makes old key unable to decrypt new message',async()=>{const g=await make(), old=g.keyFor('bob'); await g.rotate(['alice','carol']); assert.equal(g.epoch,2); assert.throws(()=>g.keyFor('bob')); const e=await g.encrypt('alice','new'); await assert.rejects(rawDecrypt(old,e)); assert.equal(await g.decrypt('carol',e),'new');});
+test('new member key cannot decrypt old message',async()=>{const g=await make(), e=await g.encrypt('alice','old'); await g.rotate(['alice','bob','carol']); await assert.rejects(rawDecrypt(g.keyFor('carol'),e)); await assert.rejects(g.decrypt('carol',e));});
+test('old key still reads old ciphertext (limitation)',async()=>{const g=await make(), old=g.keyFor('bob'), e=await g.encrypt('alice','old'); await g.rotate(['alice']); assert.equal(new TextDecoder().decode(await rawDecrypt(old,e)),'old');});
+test('tampered ciphertext rejected',async()=>{const g=await make(),e=await g.encrypt('alice','x'); e.ciphertext[0]^=1; await assert.rejects(g.decrypt('bob',e));});
+test('sender metadata tampering rejected',async()=>{const g=await make(),e=await g.encrypt('alice','x'); await assert.rejects(g.decrypt('bob',{...e,sender:'bob'}));});
+test('cross group and wrong epoch rejected',async()=>{const g=await make(),e=await g.encrypt('alice','x'); await assert.rejects(g.decrypt('bob',{...e,groupId:'other'})); await assert.rejects(g.decrypt('bob',{...e,epoch:2}));});
+test('invalid roster and message rejected',async()=>{const g=await make(); await assert.rejects(g.rotate(['alice','alice'])); assert.equal(g.epoch,1); await assert.rejects(g.encrypt('alice',42)); await assert.rejects(g.encrypt('alice','x'.repeat(65537)));});
+test('random IV per message',async()=>{const g=await make(); assert.notDeepEqual((await g.encrypt('alice','x')).iv,(await g.encrypt('alice','x')).iv);});

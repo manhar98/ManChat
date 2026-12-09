@@ -1,0 +1,17 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {plan,install}=require('../scripts/installChatTheme.cjs');
+const css=fs.readFileSync(path.join(__dirname,'../src/theme/chatTheme.css'),'utf8');
+const main="import './theme/startTheme.js';\nimport './theme/dashboardTheme.css';\nregisterPushWorker();\n";
+test('preserves existing main code',()=>assert.equal(plan(main).replace("\nimport './theme/chatTheme.css';",''),main));
+test('idempotent',()=>assert.equal(plan(plan(main)),plan(main)));
+test('requires step 3',()=>assert.throws(()=>plan('render();'),/Step 3/));
+test('backup and installation',()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'mc-theme-'));try{fs.mkdirSync(path.join(root,'src/theme'),{recursive:true});for(const f of ['theme.css','chatTheme.css'])fs.writeFileSync(path.join(root,'src/theme',f),'');const file=path.join(root,'src/main.jsx');fs.writeFileSync(file,main);install(root);install(root);assert.equal(fs.readFileSync(file+'.theme4.bak','utf8'),main);assert.equal(fs.readFileSync(file,'utf8'),plan(main));}finally{fs.rmSync(root,{recursive:true,force:true});}});
+test('all selectors scoped to dark mode',()=>{const clean=css.replace(/\/\*[\s\S]*?\*\//g,'');for(const m of clean.matchAll(/([^{}]+)\{([^{}]+)\}/g)){for(const selector of m[1].trim().split(/,\n/))assert.match(selector.trim(),/^:root\[data-theme="dark"\] #root /);}});
+test('personal message colors',()=>{assert.match(css,/\.my-message \{ background:var\(--mc-outgoing\)/);assert.match(css,/\.other-message \{ background:var\(--mc-incoming\)/);});
+test('group message colors',()=>{assert.match(css,/\.gc-own \{ background:var\(--mc-outgoing\)/);assert.match(css,/\.gc-bubble \{ background:var\(--mc-incoming\)/);});
+test('chat input and auxiliary controls',()=>{for(const s of ['.message-input-area input','.gc-composer','.reaction-picker','.forward-modal','.chat-search-panel','.edit-message-composer','.starred-messages-panel','.chat-attachment-preview'])assert.ok(css.includes(s),s);});
+test('no layout or visibility changes',()=>assert.doesNotMatch(css,/(?:^|[;{])\s*(?:display|position|width|height|padding|margin|visibility|overflow|z-index)\s*:/m));

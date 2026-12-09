@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto as crypto} from 'node:crypto';
+import {createDeviceTrustLab} from '../src/security/deviceVerificationLab.mjs';
+import {fingerprintDirectoryKey} from '../src/security/messageDecryptionLab.mjs';
+async function key(){const p=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);const {kty,crv,x,y}=await crypto.subtle.exportKey('jwk',p.publicKey);return {kty,crv,x,y};}
+const a=await key(),b=await key(),fa=await fingerprintDirectoryKey(a,crypto),fb=await fingerprintDirectoryKey(b,crypto);
+const lab=()=>createDeviceTrustLab(crypto);
+test('independent fingerprint verifies device',async()=>{const l=lab();assert.equal((await l.verify('u','phone',a,fa)).ok,true);assert.equal((await l.check('u','phone',a)).ok,true);});
+test('multiple devices',async()=>{const l=lab();await l.verify('u','phone',a,fa);await l.verify('u','pc',b,fb);assert.equal(l.list('u').length,2);});
+test('unknown device rejected',async()=>assert.equal((await lab().check('u','pc',a)).code,'UNTRUSTED_DEVICE'));
+test('missing fingerprint rejected',async()=>assert.equal((await lab().verify('u','pc',a,null)).code,'VERIFICATION_REQUIRED'));
+test('mismatch rejected',async()=>assert.equal((await lab().verify('u','pc',a,fb)).code,'KEY_MISMATCH'));
+test('key change cannot silently replace pin',async()=>{const l=lab();await l.verify('u','pc',a,fa);assert.equal((await l.verify('u','pc',b,fb)).code,'KEY_CHANGED');assert.equal((await l.check('u','pc',b)).code,'KEY_CHANGED');});
+test('revoked device stays revoked',async()=>{const l=lab();await l.verify('u','pc',a,fa);l.revoke('u','pc');assert.equal((await l.check('u','pc',a)).code,'DEVICE_REVOKED');assert.equal((await l.verify('u','pc',a,fa)).code,'DEVICE_REVOKED');});
+test('account isolation',async()=>{const l=lab();await l.verify('u','pc',a,fa);assert.equal((await l.check('v','pc',a)).code,'UNTRUSTED_DEVICE');});
+test('private key field rejected',async()=>assert.equal((await lab().verify('u','pc',{...a,d:'secret'},fa)).code,'INVALID_KEY'));
+test('invalid identifiers',async()=>{await assert.rejects(lab().verify('','pc',a,fa));await assert.rejects(lab().check('u','../pc',a));});
+test('revocation during verification',async()=>{const l=lab();const pending=l.verify('u','pc',a,fa);l.revoke('u','pc');assert.equal((await pending).code,'DEVICE_REVOKED');});
+test('list is defensive copy',async()=>{const l=lab();await l.verify('u','pc',a,fa);l.list('u')[0].status='revoked';assert.equal((await l.check('u','pc',a)).ok,true);});

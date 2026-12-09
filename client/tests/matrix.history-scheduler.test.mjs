@@ -1,0 +1,13 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {startHistoryRefresh,recentRows,guardedPage} from '../src/matrix/historyScheduler.mjs';
+const flush=()=>new Promise(r=>setImmediate(r));
+test('display cap preserves order and input',()=>{const rows=Array.from({length:150},(_,i)=>i);assert.deepEqual(recentRows(rows),rows.slice(50));assert.equal(rows.length,150);assert.throws(()=>recentRows(rows,0));});
+test('sequential refresh backs off and recovers',async()=>{let calls=0,next,delay;const stop=startHistoryRefresh(async()=>{if(++calls===1)throw Error();},{schedule:(fn,ms)=>{next=fn;delay=ms;return 1;},cancel:()=>{}});await flush();assert.equal(delay,6000);await next();assert.equal(delay,3000);stop();});
+test('stopping in flight prevents new scheduling',async()=>{let finish,count=0;const stop=startHistoryRefresh(()=>new Promise(r=>finish=r),{schedule:()=>++count});stop();finish();await flush();assert.equal(count,0);});
+test('pagination rechecks room after scrolling',async()=>{let checks=0,scroll=0;const room={roomId:'!a',oldState:{paginationToken:'next'}};assert.equal(await guardedPage({client:{scrollback:async(r,n)=>{assert.equal(n,30);scroll++;}},room:'!a',guard:async()=>{checks++;return room;},isCurrent:()=>true}),room);assert.equal(checks,2);assert.equal(scroll,1);});
+test('pagination refuses stale context',async()=>{let active=true;await assert.rejects(guardedPage({client:{scrollback:async()=>{active=false;}},room:'!a',guard:async()=>({roomId:'!a'}),isCurrent:()=>active}),/Chat changed/);});
+test('end of history skips network scroll',async()=>{const room={roomId:'!a',oldState:{paginationToken:null}};await guardedPage({client:{scrollback:()=>assert.fail()},room:'!a',guard:async()=>room,isCurrent:()=>true});});
+import {validateRecoveryKey} from '../src/matrix/actualRecovery.mjs';
+const mockRecovery=(match=true)=>({getSyncState:()=> 'SYNCING',getCrypto:()=>({}),secretStorage:{getDefaultKeyId:async()=> 'key',getKey:async()=>['key',{algorithm:'m.secret_storage.v1.aes-hmac-sha2',mac:'m',iv:'i'}],checkKey:async()=>match}});
+test('recovery validation accepts matching key',async()=>assert.equal(await validateRecoveryKey(mockRecovery(),new Uint8Array(32),()=>{}),true));
+test('recovery validation rejects wrong key',async()=>assert.rejects(validateRecoveryKey(mockRecovery(false),new Uint8Array(32),()=>{}),/does not match/));
+test('recovery validation rejects invalid length',async()=>assert.rejects(validateRecoveryKey(mockRecovery(),new Uint8Array(31),()=>{}),/Invalid/));

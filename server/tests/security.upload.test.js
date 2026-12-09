@@ -1,0 +1,12 @@
+const test=require('node:test');const assert=require('node:assert/strict');const {validateUpload}=require('../utils/validateUpload');
+const file=(mimetype='image/png',originalname='photo.png')=>({buffer:Buffer.from('fixture'),mimetype,originalname});
+const detect=ext=>async()=>({ext});
+test('matching image accepted',async()=>{assert.equal((await validateUpload(file(),{profile:true,detect:detect('png')})).ext,'png');});
+test('spoofed MIME rejected',async()=>{await assert.rejects(validateUpload(file(),{detect:detect('pdf')}),{statusCode:415});});
+test('unknown signature rejected',async()=>{await assert.rejects(validateUpload(file(),{detect:detect(undefined)}),{statusCode:415});});
+test('profile rejects video',async()=>{await assert.rejects(validateUpload(file('video/mp4'),{profile:true,detect:detect('mp4')}),{statusCode:415});});
+test('WebM audio supported',async()=>{await validateUpload(file('audio/webm;codecs=opus'),{detect:detect('webm')});});
+test('size enforced before detection',async()=>{await assert.rejects(validateUpload({...file(),buffer:Buffer.alloc(5*1024*1024+1)},{profile:true,detect:()=>{throw Error('unexpected');}}),{statusCode:413});});
+test('empty buffer rejected',async()=>{await assert.rejects(validateUpload({...file(),buffer:Buffer.alloc(0)}),{statusCode:400});});
+test('filename path and controls removed',async()=>{const f=file('image/png','../a\\bad\r\n.png');await validateUpload(f,{detect:detect('png')});assert.equal(f.originalname,'bad.png');});
+test('detector errors handled',async()=>{await assert.rejects(validateUpload(file(),{detect:async()=>{throw Error('internal');}}),{statusCode:415});});

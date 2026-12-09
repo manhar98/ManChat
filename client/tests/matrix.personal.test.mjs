@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createPrivateRoom,sendText,displayEvent,ALGORITHM} from '../src/matrix/personalChat.mjs';
+const a='@alice:manchat.test',b='@bob:manchat.test';
+function mock(){let sends=0;const c={getSyncState:()=> 'SYNCING',getRoom:()=>({getMyMembership:()=> 'join',currentState:{getStateEvents:()=>({getContent:()=>({algorithm:ALGORITHM})})}}),getCrypto:()=>({isEncryptionEnabledInRoom:async()=>true}),getJoinedRoomMembers:async()=>({joined:{[a]:{},[b]:{}}}),sendEvent:async()=>{sends++;return {event_id:'$test'}},fetchRoomEvent:async()=>({type:'m.room.encrypted',content:{ciphertext:'abc'}}),count:()=>sends};return c;}
+test('private encrypted creation',async()=>{await createPrivateRoom({createRoom:async x=>{assert.equal(x.visibility,'private');assert.equal(x.initial_state[0].content.algorithm,ALGORITHM);assert.deepEqual(x.invite,[b]);}},a)});
+test('encrypted wire check',async()=>{const c=mock();assert.equal((await sendText(c,'!r',a,'કેમ છો 👋')).ciphertextLength,3);assert.equal(c.count(),1)});
+test('missing encryption blocks send',async()=>{const c=mock();c.getCrypto=()=>({isEncryptionEnabledInRoom:async()=>false});await assert.rejects(sendText(c,'!r',a,'test'));assert.equal(c.count(),0)});
+test('extra member blocks send',async()=>{const c=mock();c.getJoinedRoomMembers=async()=>({joined:{[a]:{},[b]:{},other:{}}});await assert.rejects(sendText(c,'!r',a,'test'));assert.equal(c.count(),0)});
+test('not synced blocks send',async()=>{const c=mock();c.getSyncState=()=> 'ERROR';await assert.rejects(sendText(c,'!r',a,'test'));assert.equal(c.count(),0)});
+test('wire plaintext rejected without retry',async()=>{const c=mock();c.fetchRoomEvent=async()=>({type:'m.room.message',content:{body:'test'}});await assert.rejects(sendText(c,'!r',a,'test'));assert.equal(c.count(),1)});
+test('plaintext hidden and missing keys placeholder',()=>{assert.equal(displayEvent({getWireType:()=> 'm.room.message'}),null);assert.match(displayEvent({getWireType:()=> 'm.room.encrypted',isDecryptionFailure:()=>true,getId:()=> '$1',getSender:()=>a}).text,/waiting for keys/)});
