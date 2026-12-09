@@ -62,3 +62,10 @@ Thumbs.db
 matrix-data/
 synapse-data/
 postgres-data/
+
+
+# Temporary backup files
+*.bak
+*.backup
+*.old
+*.orig
