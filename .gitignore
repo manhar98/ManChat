@@ -64,8 +64,21 @@ synapse-data/
 postgres-data/
 
 
-# Temporary backup files
+# Temporary source code backups
 *.bak
 *.backup
 *.old
 *.orig
+
+# Local database files
+*.db
+*.db-wal
+*.db-shm
+
+# Additional database backups
+*.sql.gz
+*.rdb
+
+# Private configuration backups
+*.env.bak
+*.env.backup
