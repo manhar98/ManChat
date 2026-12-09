@@ -1,16 +1,14 @@
 import ActualEncryptedGroup from "./ActualEncryptedGroup.jsx";
 import GroupCallHistory from "./GroupCallHistory.jsx";
 import GroupVideoHistory from "./GroupVideoHistory.jsx";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import "./GroupChat.css";
 import { fetchPrivateMedia } from "./privateMedia";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, "");
 const id = x => String(typeof x === "object" && x !== null ? x._id || x.id || "" : x || "");
-const emojis = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 const token = () => localStorage.getItem("token");
 const time = x => new Date(x).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
-const maxBytes = 10 * 1024 * 1024;
 const events = ["group_created", "group_members_updated", "group_removed", "group_deleted", "group_role_updated", "group_settings_updated", "group_info_updated", "group_photo_updated", "new_group_message", "group_message_reaction", "group_message_edited", "group_message_deleted_for_me", "group_message_deleted_for_everyone"];
 async function request(path, {method="GET", body, signal}={}) {
   const headers = {Authorization:`Bearer ${token() || ""}`};
@@ -143,9 +141,8 @@ function GroupSettings({group,userId,disabled,onClose,onChanged,onLifecycle}){
 }
 
 function GroupRoom({groupId,userId,socket,onUnavailable,onGroupChanged,onGroupVoiceCall,onGroupVideoCall}){
-  const [showHistory,setShowHistory]=useState(false);const [showVideoHistory,setShowVideoHistory]=useState(false);const [group,setGroup]=useState(null);const [messages,setMessages]=useState([]);const [pages,setPages]=useState(1);const [more,setMore]=useState(false);const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [text,setText]=useState("");const [reply,setReply]=useState(null);const [file,setFile]=useState(null);const [recording,setRecording]=useState(false);const [voice,setVoice]=useState(false);const [showInfo,setShowInfo]=useState(false);const [now,setNow]=useState(()=>Date.now());
-  const recorder=useRef(null);const end=useRef(null);const scroll=useRef(null);const generation=useRef(0);const loadAbort=useRef(null);const mounted=useRef(true);const stick=useRef(true);
-  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(t);},[]);
+  const [showHistory,setShowHistory]=useState(false);const [showVideoHistory,setShowVideoHistory]=useState(false);const [group,setGroup]=useState(null);const [messages,setMessages]=useState([]);const [pages,setPages]=useState(1);const [more,setMore]=useState(false);const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [showInfo,setShowInfo]=useState(false);
+  const end=useRef(null);const scroll=useRef(null);const generation=useRef(0);const loadAbort=useRef(null);const mounted=useRef(true);const stick=useRef(true);
   const base=`/api/groups/${groupId}`;
   const appendMessage=useCallback(message=>{
     if(!message?._id||id(message.group)!==groupId)return;
@@ -169,12 +166,11 @@ function GroupRoom({groupId,userId,socket,onUnavailable,onGroupChanged,onGroupVo
     return()=>{clearTimeout(timer);loadAbort.current?.abort();loadAbort.current=null;genRef.current++;for(const event of events)socket?.off(event,listener(event));socket?.off("connect",schedule);};
   },[socket,groupId,userId,load,onUnavailable,appendMessage]);
   useEffect(()=>{if(stick.current)end.current?.scrollIntoView({block:"end"});},[messages]);
-  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;const s=recorder.current;recorder.current=null;if(s){s.cancelled=true;clearTimeout(s.timer);if(s.rec?.state==="recording")s.rec.stop();s.stream?.getTracks().forEach(t=>t.stop());}};},[]);
-  const messagesById=useMemo(()=>new Map(messages.map(m=>[id(m),m])),[messages]);
-  const mine=group?.members?.find(m=>id(m.user)===userId);const canSend=Boolean(mine&&(!group.settings?.onlyAdminsCanSend||mine.role==="admin"));
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  const mine=group?.members?.find(m=>id(m.user)===userId);
   const isCreator = Boolean(mine && mine.role === "admin" && id(group?.createdBy) === userId);
   async function groupLifecycle(kind) {
-    if (busy || recording || !mine || (kind === "delete" && !isCreator) || (kind === "leave" && isCreator)) return;
+    if (busy || !mine || (kind === "delete" && !isCreator) || (kind === "leave" && isCreator)) return;
     const deleting = kind === "delete";
     const confirmed = window.confirm(deleting
       ? `Delete "${group.name}" for everyone? All members will lose access. This cannot be undone in the app.`
@@ -190,18 +186,13 @@ function GroupRoom({groupId,userId,socket,onUnavailable,onGroupChanged,onGroupVo
       if (mounted.current) setBusy(false);
     }
   }
-  function chooseFile(f){if(!f)return;if(f.size>maxBytes){setError("Maximum file size is 10 MB");return;}setFile(f);setVoice(false);}
-  async function send(e){e.preventDefault();if(busy||!canSend||recording||(!text.trim()&&!file))return;setBusy(true);setError("");try{let body={text:text.trim(),replyTo:id(reply)||null};let path=`${base}/messages`;if(file){path=`${base}/send-media`;body=new FormData();body.append("file",file);body.append("text",text.trim());body.append("isVoiceMessage",String(voice));if(reply)body.append("replyTo",id(reply));}const result=await request(path,{method:"POST",body});if(!mounted.current)return;setText("");setReply(null);setFile(null);setVoice(false);stick.current=true;if(result.data?._id){appendMessage(result.data);if(loadAbort.current)await load();}else await load();if(!socket?.connected)onGroupChanged();end.current?.scrollIntoView({block:"end"});}catch(e){if(mounted.current)setError(e.message);}finally{if(mounted.current)setBusy(false);}}
-  async function action(message,kind,body={}){if(busy)return;setBusy(true);setError("");try{await request(`${base}/messages/${id(message)}/${kind}`,{method:"PATCH",body});await load();}catch(e){if(mounted.current)setError(e.message);}finally{if(mounted.current)setBusy(false);}}
-  async function startRecording(){if(recorder.current||!canSend||busy||file)return;if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setError("Microphone needs localhost or HTTPS and a supported browser.");return;}const mime=["audio/webm;codecs=opus","audio/webm"].find(x=>MediaRecorder.isTypeSupported(x));if(!mime){setError("Use Chrome or Edge for WebM recording.");return;}const s={chunks:[],bytes:0,cancelled:false};recorder.current=s;setRecording(true);try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});if(recorder.current!==s){stream.getTracks().forEach(t=>t.stop());return;}s.stream=stream;s.rec=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:64000});s.rec.ondataavailable=e=>{s.bytes+=e.data.size;if(s.bytes>maxBytes){s.cancelled=true;if(s.rec.state==="recording")s.rec.stop();if(mounted.current)setError("Recording exceeds 10 MB");}else if(e.data.size)s.chunks.push(e.data);};s.rec.onstop=()=>{clearTimeout(s.timer);stream.getTracks().forEach(t=>t.stop());if(recorder.current!==s)return;recorder.current=null;if(!mounted.current)return;setRecording(false);if(!s.cancelled&&s.chunks.length){setFile(new File(s.chunks,`voice-${Date.now()}.webm`,{type:"audio/webm"}));setVoice(true);}};s.rec.start(1000);s.timer=setTimeout(()=>{if(s.rec.state==="recording")s.rec.stop();},120000);}catch(e){s.stream?.getTracks().forEach(t=>t.stop());if(recorder.current===s){recorder.current=null;setRecording(false);setError(e.message);}}}
-  function stopRecording(cancel=false){const s=recorder.current;if(!s)return;s.cancelled=cancel;clearTimeout(s.timer);if(s.rec?.state==="recording")s.rec.stop();else{recorder.current=null;s.stream?.getTracks().forEach(t=>t.stop());setRecording(false);}}
   return <section className="gc-room">
-    <header className="gc-room-header"><Avatar group={group}/><div><strong>{group?.name||"Loading group…"}</strong><small>{group?.members?.length||0} members</small></div><button type="button" title="Start group voice call" aria-label="Start group voice call" disabled={!mine||recording||busy||!onGroupVoiceCall} onClick={()=>onGroupVoiceCall({id:groupId,name:group.name})}>📞 Call</button><button type="button" title="Start group video call" aria-label="Start group video call" disabled={!mine||recording||busy||!onGroupVideoCall} onClick={()=>onGroupVideoCall({id:groupId,name:group.name})}>Video Call</button><button type="button" disabled={!mine} onClick={()=>{setShowVideoHistory(false);setShowHistory(v=>!v);}}>History</button><button type="button" disabled={!mine} onClick={()=>{setShowHistory(false);setShowVideoHistory(v=>!v);}}>Video History</button><button onClick={()=>setShowInfo(v=>!v)}>ⓘ Info</button><button onClick={load}>Refresh</button></header>
+    <header className="gc-room-header"><Avatar group={group}/><div><strong>{group?.name||"Loading group…"}</strong><small>{group?.members?.length||0} members</small></div><button type="button" title="Start group voice call" aria-label="Start group voice call" disabled={!mine||busy||!onGroupVoiceCall} onClick={()=>onGroupVoiceCall({id:groupId,name:group.name})}>📞 Call</button><button type="button" title="Start group video call" aria-label="Start group video call" disabled={!mine||busy||!onGroupVideoCall} onClick={()=>onGroupVideoCall({id:groupId,name:group.name})}>Video Call</button><button type="button" disabled={!mine} onClick={()=>{setShowVideoHistory(false);setShowHistory(v=>!v);}}>History</button><button type="button" disabled={!mine} onClick={()=>{setShowHistory(false);setShowVideoHistory(v=>!v);}}>Video History</button><button onClick={()=>setShowInfo(v=>!v)}>ⓘ Info</button><button onClick={load}>Refresh</button></header>
     {mine&&<ActualEncryptedGroup key={`${groupId}:${userId}`} groupId={groupId} allowed={Boolean(mine)}/>}
 
     {showHistory&&mine&&<GroupCallHistory key={`${groupId}:${userId}`} groupId={groupId} userId={userId} onClose={()=>setShowHistory(false)}/>}
     {showVideoHistory&&mine&&<GroupVideoHistory groupId={groupId} userId={userId} groupName={group?.name} onClose={()=>setShowVideoHistory(false)}/>}
-    {showInfo&&group&&<GroupSettings key={`${group._id}:${group.updatedAt||""}`} group={group} userId={userId} disabled={busy||recording} onClose={()=>setShowInfo(false)} onChanged={async()=>{await load();onGroupChanged();}} onLifecycle={groupLifecycle}/>}
+    {showInfo&&group&&<GroupSettings key={`${group._id}:${group.updatedAt||""}`} group={group} userId={userId} disabled={busy} onClose={()=>setShowInfo(false)} onChanged={async()=>{await load();onGroupChanged();}} onLifecycle={groupLifecycle}/>}
     {error&&<div className="gc-error" role="alert">{error}</div>}
     {mine && <details className="legacy-chat-archive">
       <summary>Legacy group message archive (not E2EE)</summary>

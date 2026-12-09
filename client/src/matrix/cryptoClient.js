@@ -23,7 +23,7 @@ const api = (
 // CURRENT MANCHAT IDENTITY
 
 function getIdentity() {
-  let user = null;
+  let user;
 
   try {
     user = JSON.parse(

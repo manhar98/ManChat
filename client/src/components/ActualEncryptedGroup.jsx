@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { matrixManager } from "../matrix/cryptoClient.js";
 import useMobileChatViewport from "../hooks/useMobileChatViewport.js";
@@ -211,6 +211,25 @@ function formatTime(ts) {
   });
 }
 
+const EMPTY_ROWS = [];
+
+function useKeyedState(key, initialValue) {
+  const [state, setState] = useState({ key, value: initialValue });
+  const current = state.key === key ? state.value : initialValue;
+  const setValue = useCallback(
+    (updater) =>
+      setState((prev) => {
+        const base = prev.key === key ? prev.value : initialValue;
+        return {
+          key,
+          value: typeof updater === "function" ? updater(base) : updater,
+        };
+      }),
+    [key, initialValue],
+  );
+  return [current, setValue];
+}
+
 export default function ActualEncryptedGroup(props) {
   return <GroupEncryptedChat key={props.groupId} {...props} />;
 }
@@ -220,7 +239,9 @@ function GroupEncryptedChat({ groupId, allowed }) {
 
   const [id, setId] = useState("");
   const [roster, setRoster] = useState(null);
-  const [rows, setRows] = useState([]);
+  const historyKey = `${id}:${roster?.roomId || ""}:${roster?.own || ""}:${allowed}:${groupId}`;
+  const panelKey = `${id}:${groupId}`;
+  const [rows, setRows] = useKeyedState(historyKey, EMPTY_ROWS);
 
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
@@ -229,19 +250,19 @@ function GroupEncryptedChat({ groupId, allowed }) {
   const [candidate, setCandidate] = useState("");
   const [replacement, setReplacement] = useState(null);
 
-  const [limit, setLimit] = useState(100);
-  const [end, setEnd] = useState(false);
+  const [limit, setLimit] = useKeyedState(historyKey, 100);
+  const [end, setEnd] = useKeyedState(historyKey, false);
 
-  const [sync, setSync] = useState("Not connected");
-  const [query, setQuery] = useState("");
+  const [sync, setSync] = useKeyedState(historyKey, "Not connected");
+  const [query, setQuery] = useKeyedState(panelKey, "");
 
   const [showSecurity, setShowSecurity] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
-  const [showEmoji, setShowEmoji] = useState(false);
-  const [showMedia, setShowMedia] = useState(false);
-  const [showFeatures, setShowFeatures] = useState(false);
+  const [showEmoji, setShowEmoji] = useKeyedState(panelKey, false);
+  const [showMedia, setShowMedia] = useKeyedState(panelKey, false);
+  const [showFeatures, setShowFeatures] = useKeyedState(panelKey, false);
 
-  const scope = useRef({});
+  const scope = useRef({ groupId, id, allowed });
   const alive = useRef(true);
   const lock = useRef(false);
 
@@ -249,11 +270,13 @@ function GroupEncryptedChat({ groupId, allowed }) {
   const inputRef = useRef(null);
   const timelineRef = useRef(null);
 
-  scope.current = {
-    groupId,
-    id,
-    allowed,
-  };
+  useEffect(() => {
+    scope.current = {
+      groupId,
+      id,
+      allowed,
+    };
+  }, [groupId, id, allowed]);
 
   useEffect(() => {
     alive.current = true;
@@ -265,7 +288,7 @@ function GroupEncryptedChat({ groupId, allowed }) {
 
   // FETCH AND VALIDATE CURRENT GROUP ROSTER
 
-  async function refresh(forRotation = false) {
+  const refresh = useCallback(async (forRotation = false) => {
     const token = localStorage.getItem("token");
 
     if (!token || !allowed || !scope.current.allowed || !alive.current) {
@@ -309,11 +332,11 @@ function GroupEncryptedChat({ groupId, allowed }) {
     }
 
     return data;
-  }
+  }, [allowed, groupId]);
 
   // SECURE GROUP CONTEXT
 
-  function context(client, currentRoster, room = id) {
+  const context = useCallback((client, currentRoster, room = id) => {
     const token = localStorage.getItem("token");
 
     return {
@@ -341,7 +364,7 @@ function GroupEncryptedChat({ groupId, allowed }) {
         }
       },
     };
-  }
+  }, [id, groupId, refresh]);
 
   // EXECUTE SECURE OPERATION
 
@@ -696,11 +719,6 @@ function GroupEncryptedChat({ groupId, allowed }) {
   // LOAD ENCRYPTED MESSAGE HISTORY
 
   useEffect(() => {
-    setRows([]);
-    setLimit(100);
-    setEnd(false);
-    setSync("Not connected");
-
     if (!roster || !id || !allowed) return;
 
     let stopped = false;
@@ -748,16 +766,7 @@ function GroupEncryptedChat({ groupId, allowed }) {
       stopped = true;
       stop();
     };
-  }, [id, roster, allowed, groupId]);
-
-  // RESET PANELS WHEN ROOM CHANGES
-
-  useEffect(() => {
-    setQuery("");
-    setShowEmoji(false);
-    setShowMedia(false);
-    setShowFeatures(false);
-  }, [id, groupId]);
+  }, [id, roster, allowed, groupId, context, setRows, setEnd, setSync]);
 
   // AUTO SCROLL NEAR BOTTOM
 
@@ -837,6 +846,10 @@ function GroupEncryptedChat({ groupId, allowed }) {
     busy,
     openRoom,
   });
+
+  const connected = Boolean(
+    allowed && id && roster && featureClient && sync === "SYNCING",
+  );
 
   const myMember = roster?.members.find((member) => member.user === roster.own);
 
@@ -943,7 +956,26 @@ function GroupEncryptedChat({ groupId, allowed }) {
 
   const visibleRows = connected ? recentRows(filteredRows, limit) : [];
 
-  const mediaContext = connected ? context(featureClient, roster) : null;
+  function panelContext() {
+    return context(featureClient, roster);
+  }
+
+  function panelIsCurrent() {
+    try {
+      const token = localStorage.getItem("token");
+      return Boolean(
+        token &&
+        alive.current &&
+        scope.current.allowed &&
+        scope.current.groupId === groupId &&
+        scope.current.id === id &&
+        localStorage.getItem("token") === token &&
+        matrixManager.client() === featureClient,
+      );
+    } catch {
+      return false;
+    }
+  }
 
   return (
     <section
@@ -1337,7 +1369,7 @@ function GroupEncryptedChat({ groupId, allowed }) {
 
       {/* ENCRYPTED MEDIA AND VOICE PANEL */}
 
-      {connected && showMedia && mediaContext && (
+      {connected && showMedia && (
         <div className="mc-extra-panel">
           <div className="mc-panel-heading">
             <strong>Encrypted group attachments</strong>
@@ -1356,15 +1388,15 @@ function GroupEncryptedChat({ groupId, allowed }) {
             key={`media:${groupId}:${id}:` + JSON.stringify(roster)}
             client={featureClient}
             id={id}
-            isCurrent={mediaContext.isCurrent}
+            isCurrent={panelIsCurrent}
             adapter={{
-              check: () => guardGroup(mediaContext),
+              check: () => guardGroup(panelContext()),
 
               rows: (room) => groupRows(room, roster).filter((row) => row.file),
 
-              send: (file) => sendGroupFile(mediaContext, file),
+              send: (file) => sendGroupFile(panelContext(), file),
 
-              download: (eventId) => downloadGroupFile(mediaContext, eventId),
+              download: (eventId) => downloadGroupFile(panelContext(), eventId),
             }}
           />
         </div>
@@ -1372,7 +1404,7 @@ function GroupEncryptedChat({ groupId, allowed }) {
 
       {/* MESSAGE ACTIONS */}
 
-      {connected && showFeatures && mediaContext && (
+      {connected && showFeatures && (
         <div className="mc-extra-panel">
           <div className="mc-panel-heading">
             <strong>Group message actions</strong>
@@ -1398,9 +1430,9 @@ function GroupEncryptedChat({ groupId, allowed }) {
 
               members: roster.members.map((member) => member.user),
 
-              isCurrent: mediaContext.isCurrent,
+              isCurrent: panelIsCurrent,
 
-              guard: () => guardGroup(mediaContext, true),
+              guard: () => guardGroup(panelContext(), true),
             }}
           />
         </div>

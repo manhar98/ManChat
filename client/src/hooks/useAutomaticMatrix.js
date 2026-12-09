@@ -28,12 +28,14 @@ export default function useAutomaticMatrix({
 
   const attemptedRoom = useRef(false);
 
-  latest.current = {
-    allowed,
-    roomId,
-    busy,
-    openRoom,
-  };
+  useEffect(() => {
+    latest.current = {
+      allowed,
+      roomId,
+      busy,
+      openRoom,
+    };
+  }, [allowed, roomId, busy, openRoom]);
 
   useEffect(() => {
     let stopped = false;

@@ -60,53 +60,6 @@ const mergeEditIntoMessages = (messages, update) => messages.map(message => {
   return message;
 });
 
-const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
-
-const MessageReactions = ({ item, currentUserId, open, pending, onToggle, onReact }) => {
-  if (item.isDeletedForEveryone) return null;
-  const reactions = Array.isArray(item.reactions) ? item.reactions : [];
-  const ownEmoji = reactions.find(reaction => getId(reaction.user) === currentUserId)?.emoji;
-  const counts = REACTION_EMOJIS.map(emoji => ({
-    emoji,
-    count: reactions.filter(reaction => reaction.emoji === emoji).length,
-  })).filter(reaction => reaction.count > 0);
-
-  return (
-    <div className="reaction-control" data-reaction-control>
-      <button type="button" className="reaction-toggle" aria-label="Choose message reaction"
-        aria-expanded={open} disabled={pending} onClick={onToggle}>
-        ☺ React
-      </button>
-      {counts.length > 0 && (
-        <div className="reaction-summary" aria-label="Message reactions">
-          {counts.map(({ emoji, count }) => (
-            <button key={emoji} type="button"
-              className={`reaction-chip${ownEmoji === emoji ? " reaction-selected" : ""}`}
-              aria-pressed={ownEmoji === emoji}
-              aria-label={`${emoji} ${count} reaction${count === 1 ? "" : "s"}${ownEmoji === emoji ? ", remove your reaction" : ", react"}`}
-              disabled={pending} onClick={() => onReact(emoji)}>
-              <span>{emoji}</span><span>{count}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      {open && (
-        <div className="reaction-picker" role="group" aria-label="Choose an emoji">
-          {REACTION_EMOJIS.map(emoji => (
-            <button key={emoji} type="button" disabled={pending}
-              className={ownEmoji === emoji ? "reaction-selected" : ""}
-              aria-label={`${ownEmoji === emoji ? "Remove" : "React with"} ${emoji}`}
-              aria-pressed={ownEmoji === emoji} onClick={() => onReact(emoji)}>
-              {emoji}
-            </button>
-          ))}
-        </div>
-      )}
-      {pending && <span className="reaction-saving" role="status">Updating…</span>}
-    </div>
-  );
-};
-
 // Private media: JWT is sent only to the backend; object URLs are local.
 const MediaMessage = React.memo(({ item, authToken, searchWord = "" }) => {
   const type = item.messageType;
@@ -259,14 +212,10 @@ const Profile = ({ user, onLogout, notificationControl }) => {
   const privacyGeneration = useRef(0);
   const blockedIds = new Set(blockedContacts.map(contact => getId(contact.user)));
   const selectedBlocked = blockedIds.has(getId(selectedUser?._id));
-  const maySendTo = id => blockedRef.current.ready && Boolean(id) && !blockedRef.current.ids.has(id);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [messages, setMessages] = useState([]);
-  const [showChatSearch, setShowChatSearch] = useState(false);
-  const [chatSearchRevision, setChatSearchRevision] = useState(0);
-  const [chatSearchWord, setChatSearchWord] = useState("");
   const [showStarred, setShowStarred] = useState(false);
   const [starredMessages, setStarredMessages] = useState([]);
   const [starSearch, setStarSearch] = useState("");
@@ -278,9 +227,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
   const starHistory = useRef(null);
   const [jumpTarget, setJumpTarget] = useState(null);
   const [highlightId, setHighlightId] = useState("");
-  const [jumpError, setJumpError] = useState("");
   const [openReactionId, setOpenReactionId] = useState("");
-  const [pendingReactionIds, setPendingReactionIds] = useState([]);
   const reactionRequests = useRef(new Map());
   const reactionHistory = useRef(null);
 
@@ -308,9 +255,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
   const [newMessage, setNewMessage] = useState("");
   const [replyTo, setReplyTo] = useState(null);
   const [editing, setEditing] = useState(null);
-  const [editText, setEditText] = useState("");
   const [editSaving, setEditSaving] = useState(false);
-  const [editError, setEditError] = useState("");
   const [editClock, setEditClock] = useState(() => Date.now());
   const editRequestRef = useRef(null);
   const editHistory = useRef(null);
@@ -330,44 +275,17 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     editRequestRef.current = null;
     const t = setTimeout(() => {
       setEditing(null);
-      setEditText("");
-      setEditError("");
       setEditSaving(false);
       setEditClock(Date.now());
     }, 0);
     return () => clearTimeout(t);
   }, [selectedUser?._id, currentUserId]);
-  const [messageToForward, setMessageToForward] = useState(null);
-  const [forwarding, setForwarding] = useState(false);
-  const [forwardSearch, setForwardSearch] = useState("");
-  const [forwardUsers, setForwardUsers] = useState([]);
-  const [forwardLoading, setForwardLoading] = useState(false);
-  const [forwardSearchError, setForwardSearchError] = useState("");
-  const [forwardError, setForwardError] = useState("");
-  const [forwardReceiver, setForwardReceiver] = useState(null);
-  const forwardingRef = useRef(false);
   const activeChatIdRef = useRef("");
-  const forwardSourceId = getId(messageToForward?._id);
-  const [sending, setSending] = useState(false);
+  const [sending] = useState(false);
   const [mediaFile, setMediaFile] = useState(null);
-  const [isVoiceAttachment, setIsVoiceAttachment] = useState(false);
-  const [mediaAsset, setMediaAsset] = useState(null);
-  const mediaInputRef = useRef(null);
-  const mediaSendingRef = useRef(false);
   const voiceFileRef = useRef(null);
   const recordingRef = useRef(null);
   const [recordingStatus, setRecordingStatus] = useState("idle");
-  const [recordingSeconds, setRecordingSeconds] = useState(0);
-  const [voiceAsset, setVoiceAsset] = useState(null);
-  const mediaPreview = mediaAsset?.file === mediaFile ? mediaAsset.url : "";
-  const voicePreview = voiceAsset?.file === mediaFile ? voiceAsset.url : "";
-
-  useEffect(() => {
-    if (!mediaFile || voiceFileRef.current !== mediaFile) return;
-    const url = URL.createObjectURL(mediaFile);
-    const t = setTimeout(() => setVoiceAsset({ file: mediaFile, url }), 0);
-    return () => { clearTimeout(t); URL.revokeObjectURL(url); };
-  }, [mediaFile]);
 
   // A recording session owns its stream, recorder and timer.
   const releaseRecording = (session) => {
@@ -387,107 +305,11 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     }
     if (updateUI) {
       setRecordingStatus("idle");
-      setRecordingSeconds(0);
     }
   }, []);
 
   useEffect(() => () => cancelRecording(false), [currentUserId, cancelRecording]);
 
-  const stopVoiceRecording = () => {
-    const session = recordingRef.current;
-    if (!session?.recorder || session.recorder.state !== "recording") return;
-    clearInterval(session.timer);
-    setRecordingStatus("stopping");
-    session.recorder.stop();
-  };
-
-  const startVoiceRecording = async () => {
-    const receiverId = getId(selectedUser?._id);
-    if (!maySendTo(receiverId) || recordingRef.current || sending || mediaSendingRef.current || mediaFile || newMessage.trim() || replyTo) return;
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setChatError("Microphone recording requires a supported browser on HTTPS or localhost.");
-      return;
-    }
-    const mimeType = ["audio/webm;codecs=opus", "audio/webm"].find(type => MediaRecorder.isTypeSupported(type));
-    if (!mimeType) {
-      setChatError("WebM audio recording is not supported. Please use Chrome or Edge.");
-      return;
-    }
-    const session = { receiverId, stream: null, recorder: null, timer: null, cancelled: false, chunks: [], bytes: 0 };
-    recordingRef.current = session;
-    setRecordingStatus("requesting");
-    setRecordingSeconds(0);
-    setChatError("");
-    stopTyping();
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (recordingRef.current !== session || activeChatIdRef.current !== receiverId) {
-        stream.getTracks().forEach(track => track.stop());
-        return;
-      }
-      session.stream = stream;
-      const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 64000 });
-      session.recorder = recorder;
-      recorder.ondataavailable = (event) => {
-        if (session.cancelled || !event.data.size) return;
-        session.bytes += event.data.size;
-        if (session.bytes > 10 * 1024 * 1024) {
-          if (recordingRef.current === session) {
-            cancelRecording();
-            setChatError("Voice message exceeds 10 MB.");
-          }
-          return;
-        }
-        session.chunks.push(event.data);
-      };
-      recorder.onerror = () => {
-        if (recordingRef.current !== session) return;
-        cancelRecording();
-        setChatError("Microphone recording failed. Please try again.");
-      };
-      recorder.onstop = () => {
-        releaseRecording(session);
-        if (session.cancelled || recordingRef.current !== session) return;
-        recordingRef.current = null;
-        setRecordingStatus("idle");
-        setRecordingSeconds(0);
-        if (activeChatIdRef.current !== receiverId) return;
-        const file = new File(session.chunks, `voice-${Date.now()}.webm`, { type: "audio/webm" });
-        if (!file.size || file.size > 10 * 1024 * 1024) {
-          setChatError("Recording is empty or exceeds 10 MB.");
-          return;
-        }
-        voiceFileRef.current = file;
-        setIsVoiceAttachment(true);
-        setReplyTo(null);
-        setMediaFile(file);
-      };
-      let startedAt = 0;
-      recorder.onstart = () => {
-        startedAt = Date.now();
-      };
-      recorder.start(250);
-      setRecordingStatus("recording");
-      session.timer = setInterval(() => {
-        if (recordingRef.current !== session) return;
-        if (!startedAt) startedAt = Date.now();
-        const seconds = Math.min(120, Math.floor((Date.now() - startedAt) / 1000));
-        setRecordingSeconds(seconds);
-        if (seconds >= 120) stopVoiceRecording();
-      }, 250);
-    } catch (err) {
-      if (recordingRef.current !== session) return;
-      cancelRecording();
-      setChatError(err.name === "NotAllowedError" ? "Allow microphone permission and try again." : (err.message || "Could not access microphone"));
-    }
-  };
-
-  useEffect(() => {
-    if (!mediaFile?.type.startsWith("image/")) return;
-    const url = URL.createObjectURL(mediaFile);
-    const t = setTimeout(() => setMediaAsset({ file: mediaFile, url }), 0);
-    return () => { clearTimeout(t); URL.revokeObjectURL(url); };
-  }, [mediaFile]);
   const [chatError, setChatError] = useState("");
 
   const [selectedPhoto, setSelectedPhoto] = useState(null);
@@ -521,26 +343,6 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     }
     typingReceiver.current = "";
     lastTypingEmit.current = 0;
-  };
-
-  const handleMessageChange = (event) => {
-    const value = event.target.value;
-    const receiverId = getId(selectedUser?._id);
-    if (!maySendTo(receiverId)) return;
-    setNewMessage(value);
-    if (!value.trim() || !receiverId || !socketRef.current?.connected) {
-      stopTyping();
-      return;
-    }
-    if (typingReceiver.current !== receiverId) stopTyping();
-    typingReceiver.current = receiverId;
-    const now = Date.now();
-    if (now - lastTypingEmit.current >= 500) {
-      socketRef.current.emit("typing", { receiverId });
-      lastTypingEmit.current = now;
-    }
-    clearTimeout(outgoingTypingTimer.current);
-    outgoingTypingTimer.current = setTimeout(stopTyping, 2000);
   };
 
   const token = () => localStorage.getItem("token");
@@ -579,8 +381,6 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     setUsers(previous => previous.map(hideContactDetails));
     setRecentChats(previous => previous.map(hideContactDetails));
     setSelectedUser(previous => hideContactDetails(previous));
-    setForwardUsers([]);
-    setForwardReceiver(null);
     setStarredMessages(previous => previous.map(message => ({ ...message,
       sender: typeof message.sender === "object" ? hideContactDetails(message.sender) : message.sender,
       receiver: typeof message.receiver === "object" ? hideContactDetails(message.receiver) : message.receiver,
@@ -670,7 +470,6 @@ const Profile = ({ user, onLogout, notificationControl }) => {
       cancelRecording();
       actionsRef.current.stopTyping?.();
       setReplyTo(null);
-      setIsVoiceAttachment(false);
       setMediaFile(null);
       voiceFileRef.current = null;
       setNewMessage("");
@@ -1141,7 +940,6 @@ const Profile = ({ user, onLogout, notificationControl }) => {
       handleSelectUser(known || { ...(typeof partner === "object" ? partner : {}), _id: partnerId,
         name: partner.name || "Chat", isOnline: onlineUsersRef.current.has(partnerId) });
     }
-    setJumpError("");
     setJumpTarget({ id: getId(message._id), partnerId });
     setShowStarred(false);
   };
@@ -1154,8 +952,6 @@ const Profile = ({ user, onLogout, notificationControl }) => {
       if (target) {
         target.scrollIntoView({ behavior: "smooth", block: "center" });
         setHighlightId(jumpTarget.id);
-      } else {
-        setJumpError("Original message is not in the loaded chat history. Open it again from the search results or Starred Messages.");
       }
       setJumpTarget(null);
     });
@@ -1508,49 +1304,6 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     };
   }, [search, privacyRevision, currentUserId]);
 
-  // Search recipients independently of the main chat search.
-  useEffect(() => {
-    const query = forwardSearch.trim();
-    const generation = privacyGeneration.current;
-    if (!forwardSourceId || !query) {
-      const t = setTimeout(() => {
-        setForwardUsers([]);
-        setForwardSearchError("");
-        setForwardLoading(false);
-      }, 0);
-      return () => clearTimeout(t);
-    }
-    const controller = new AbortController();
-    const startTimer = setTimeout(() => {
-      setForwardUsers([]);
-      setForwardSearchError("");
-      setForwardLoading(true);
-    }, 0);
-    const timer = setTimeout(async () => {
-      try {
-        const response = await fetch(
-          `${API_URL}/api/users/search?search=${encodeURIComponent(query)}`,
-          {
-            headers: { Authorization: `Bearer ${token()}` },
-            signal: controller.signal,
-          },
-        );
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || "Search failed");
-        if (!controller.signal.aborted && generation === privacyGeneration.current) setForwardUsers(data.users || []);
-      } catch (err) {
-        if (!controller.signal.aborted) setForwardSearchError(err.message);
-      } finally {
-        if (!controller.signal.aborted) setForwardLoading(false);
-      }
-    }, 400);
-    return () => {
-      clearTimeout(startTimer);
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [forwardSourceId, forwardSearch, privacyRevision, currentUserId]);
-
   // Release temporary image preview URL
   useEffect(() => {
     return () => {
@@ -1653,54 +1406,9 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     ));
   };
 
-  const handleReaction = async (messageId, emoji) => {
-    const id = getId(messageId);
-    const receiverId = getId(selectedUser?._id);
-    if (!id || !receiverId || !REACTION_EMOJIS.includes(emoji) || reactionRequests.current.has(id)) return;
-    const request = { receivedSocketUpdate: false };
-    reactionRequests.current.set(id, request);
-    setPendingReactionIds(previous => [...previous, id]);
-    setOpenReactionId("");
-    setChatError("");
-    try {
-      const response = await fetch(`${API_URL}/api/messages/reaction/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${token()}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ emoji }),
-      });
-      const data = await response.json();
-      if (!response.ok || !data.success || getId(data.data?.messageId) !== id || !Array.isArray(data.data?.reactions)) {
-        throw new Error(data.message || "Failed to update reaction");
-      }
-      // Do not overwrite a newer Socket.IO update with an older HTTP response.
-      if (!request.receivedSocketUpdate) applyReactionUpdate(data.data);
-    } catch (err) {
-      if (activeChatIdRef.current === receiverId) setChatError(err.message || "Failed to update reaction");
-    } finally {
-      reactionRequests.current.delete(id);
-      setPendingReactionIds(previous => previous.filter(value => value !== id));
-    }
-  };
-
   const cancelEdit = () => {
     if (editRequestRef.current) return;
     setEditing(null);
-    setEditText("");
-    setEditError("");
-  };
-
-  const startEdit = (message) => {
-    if (!maySendTo(getId(selectedUser?._id)) || editRequestRef.current || sending || mediaFile || replyTo || recordingRef.current ||
-        !canEditMessage(message, currentUserId)) return;
-    stopTyping();
-    setOpenReactionId("");
-    setEditError("");
-    setEditing(message);
-    setEditText(message.text || "");
-    setEditClock(Date.now());
   };
 
   const applyEditUpdate = (data) => {
@@ -1710,58 +1418,14 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     const pending = editHistory.current?.get(messageId);
     if (!pending || Date.parse(pending.editedAt) <= Date.parse(update.editedAt)) editHistory.current?.set(messageId, update);
     setMessages(previous => mergeEditIntoMessages(previous, update));
-    setChatSearchRevision(n => n + 1);
     setStarRevision(previous => previous + 1);
     setReplyTo(previous => getId(previous) === messageId ? mergeMessageEdit(previous, update) : previous);
-    setMessageToForward(previous => getId(previous) === messageId ? mergeMessageEdit(previous, update) : previous);
     fetchRecentChats();
-  };
-
-  const saveEdit = async (event) => {
-    event.preventDefault();
-    const messageId = getId(editing?._id);
-    const receiverId = getId(selectedUser?._id);
-    const text = editText.trim();
-    if (!messageId || !receiverId || editRequestRef.current || !text || text.length > 5000) return;
-    const latest = messages.find(message => getId(message._id) === messageId);
-    if (!canEditMessage(latest, currentUserId)) {
-      setEditError("This message can no longer be edited. The 15-minute limit may have expired.");
-      return;
-    }
-    if (text === latest.text) { cancelEdit(); return; }
-    const request = {};
-    editRequestRef.current = request;
-    setEditSaving(true);
-    setEditError("");
-    try {
-      const response = await fetch(`${API_URL}/api/messages/edit/${encodeURIComponent(messageId)}`, {
-        method: "PATCH",
-        headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      const data = await response.json();
-      if (!response.ok || !data.success || getId(data.data?._id) !== messageId) {
-        throw new Error(data.message || "Failed to edit message");
-      }
-      if (data.data.isEdited) applyEditUpdate(data.data);
-      if (editRequestRef.current === request && activeChatIdRef.current === receiverId) {
-        setEditing(null);
-        setEditText("");
-      }
-    } catch (error) {
-      if (editRequestRef.current === request && activeChatIdRef.current === receiverId) setEditError(error.message || "Failed to edit message");
-    } finally {
-      if (editRequestRef.current === request) {
-        editRequestRef.current = null;
-        setEditSaving(false);
-      }
-    }
   };
 
   const handleMessageDeleted = (data) => {
     const messageId = getId(data?.messageId);
     if (!messageId || !["me", "everyone"].includes(data.deleteType)) return;
-    setChatSearchRevision(n => n + 1);
     setStarredMessages(previous => previous.filter(item => getId(item._id) !== messageId));
     setStarRevision(previous => previous + 1);
 
@@ -1781,52 +1445,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
       }));
     setReplyTo(previous => getId(previous) === messageId ? null : previous);
     setEditing(previous => getId(previous) === messageId ? null : previous);
-    setMessageToForward(previous => getId(previous) === messageId ? null : previous);
     fetchRecentChats();
-  };
-
-  const handleDeleteMessage = async (messageId, deleteType) => {
-    if (!messageId) return;
-
-    if (!["me", "everyone"].includes(deleteType)) return;
-
-    const confirmed = window.confirm(
-      deleteType === "everyone"
-        ? "Delete this message for everyone?"
-        : "Delete this message for you?",
-    );
-
-    if (!confirmed) return;
-
-    try {
-      setChatError("");
-
-      const endpoint =
-        deleteType === "everyone" ? "delete-for-everyone" : "delete-for-me";
-
-      const response = await fetch(
-        `${API_URL}/api/messages/${endpoint}/${messageId}`,
-        {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token()}`,
-          },
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to delete message");
-      }
-
-      handleMessageDeleted({
-        messageId,
-        deleteType,
-      });
-    } catch (error) {
-      setChatError(error.message);
-    }
   };
 
   // Receive messages instantly using Socket.IO
@@ -1922,11 +1541,8 @@ const Profile = ({ user, onLogout, notificationControl }) => {
   }, [lastMessageId, selectedUser?._id, jumpTarget]);
 
   const handleSelectUser = (selected) => {
-    setShowChatSearch(false);
-    setChatSearchWord("");
     cancelRecording();
     voiceFileRef.current = null;
-    setIsVoiceAttachment(false);
     stopTyping();
     setReplyTo(null);
     setMediaFile(null);
@@ -1934,191 +1550,9 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     activeChatIdRef.current = getId(selected?._id);
     setSelectedUser(blockedRef.current.ids.has(getId(selected?._id)) ? hideContactDetails(selected) : selected);
     setChatError("");
-    setJumpError("");
     setJumpTarget(null);
     setMessages([]);
     setShowSelectedProfile(false);
-  };
-
-  // Open the forward dialog without changing the active chat.
-  const openForwardDialog = (message) => {
-    if (!message?._id || message.isDeletedForEveryone || forwardingRef.current) return;
-    setForwardSearch("");
-    setForwardUsers([]);
-    setForwardReceiver(null);
-    setForwardError("");
-    setForwardSearchError("");
-    setMessageToForward(message);
-  };
-
-  const closeForwardDialog = () => {
-    if (forwardingRef.current) return;
-    setMessageToForward(null);
-    setForwardReceiver(null);
-    setForwardSearch("");
-    setForwardError("");
-  };
-
-  const handleForwardMessage = async () => {
-    const messageId = getId(messageToForward?._id);
-    const receiverId = getId(forwardReceiver?._id);
-    if (!messageId || !receiverId || forwardingRef.current) return;
-    if (!maySendTo(receiverId)) { setForwardError("You cannot send messages to this contact"); return; }
-    if (receiverId === currentUserId) {
-      setForwardError("You cannot forward a message to yourself");
-      return;
-    }
-
-    forwardingRef.current = true;
-    setForwarding(true);
-    setForwardError("");
-    try {
-      const response = await fetch(`${API_URL}/api/messages/forward`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token()}`,
-        },
-        body: JSON.stringify({ messageId, receiverId }),
-      });
-      const data = await response.json();
-      if (!response.ok || !data.data?._id) {
-        throw new Error(data.message || "Failed to forward message");
-      }
-      // Only insert into the open conversation when it is the destination.
-      if (activeChatIdRef.current === receiverId) {
-        setMessages(previous => previous.some(item => getId(item._id) === getId(data.data._id))
-          ? previous : [...previous, data.data]);
-      }
-      setMessageToForward(null);
-      setForwardReceiver(null);
-      setForwardSearch("");
-      fetchRecentChats();
-    } catch (err) {
-      setForwardError(err.message || "Failed to forward message");
-    } finally {
-      forwardingRef.current = false;
-      setForwarding(false);
-    }
-  };
-
-  // Use existing chats first; search can find other registered users.
-  const forwardCandidates = Array.from(new Map(
-    (forwardSearch.trim() ? forwardUsers : [...recentChats, ...users])
-      .filter(item => getId(item._id) && getId(item._id) !== currentUserId && !blockedIds.has(getId(item._id)))
-      .map(item => [getId(item._id), item])
-  ).values());
-
-  const handleMediaChange = (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || sending || recordingRef.current || !maySendTo(getId(selectedUser?._id))) return;
-    const allowed = /\.(jpe?g|png|webp|gif|mp4|webm|mp3|wav|pdf|docx|xlsx)$/i;
-    if (!allowed.test(file.name) || file.size > 10 * 1024 * 1024 || !file.size) {
-      setChatError("Select a supported, non-empty file up to 10 MB");
-      return;
-    }
-    setChatError("");
-    setReplyTo(null);
-    voiceFileRef.current = null;
-    setIsVoiceAttachment(false);
-    setMediaFile(file);
-  };
-
-  const handleSendMedia = async () => {
-    const receiverId = getId(selectedUser?._id);
-    if (!maySendTo(receiverId) || !mediaFile || sending || mediaSendingRef.current) return;
-    mediaSendingRef.current = true;
-    setSending(true);
-    setChatError("");
-    stopTyping();
-    try {
-      const form = new FormData();
-      form.append("receiverId", receiverId);
-      form.append("file", mediaFile);
-      const isVoice = voiceFileRef.current === mediaFile;
-      form.append("text", isVoice ? "" : newMessage.trim());
-      if (isVoice) form.append("isVoiceMessage", "true");
-      const response = await fetch(`${API_URL}/api/messages/send-media`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token()}` },
-        body: form,
-      });
-      const data = await response.json();
-      if (!response.ok || !data.data?._id) {
-        throw new Error(data.message || "Failed to send media");
-      }
-      if (activeChatIdRef.current === receiverId) {
-        setMessages(previous => previous.some(item => getId(item._id) === getId(data.data._id))
-          ? previous : [...previous, data.data]);
-        voiceFileRef.current = null;
-        setIsVoiceAttachment(false);
-        setMediaFile(null);
-        setNewMessage("");
-        setReplyTo(null);
-      }
-      fetchRecentChats();
-    } catch (err) {
-      if (activeChatIdRef.current === receiverId) setChatError(err.message || "Failed to send media");
-    } finally {
-      mediaSendingRef.current = false;
-      setSending(false);
-    }
-  };
-
-  // Send message
-  const handleSendMessage = async (event) => {
-    event.preventDefault();
-
-    const text = newMessage.trim();
-
-    if (editing || !maySendTo(getId(selectedUser?._id))) return;
-    if (sending || mediaSendingRef.current || recordingRef.current) return;
-    if (mediaFile) return handleSendMedia();
-    if (!text || !selectedUser?._id) return;
-    const receiverId = getId(selectedUser._id);
-    stopTyping();
-
-    try {
-      setSending(true);
-      setChatError("");
-
-      const response = await fetch(`${API_URL}/api/messages/send`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token()}`,
-        },
-        body: JSON.stringify({
-          receiverId: selectedUser._id,
-          text,
-          ...(replyTo ? { replyTo: replyTo._id } : {}),
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Message send failed");
-      }
-
-      if (!data.data) {
-        throw new Error("Message response did not contain message data");
-      }
-
-      // Show confirmed message only in its own conversation.
-      if (activeChatIdRef.current === receiverId) {
-        setMessages(previous => previous.some(message => getId(message._id) === getId(data.data._id))
-          ? previous : [...previous, data.data]);
-        setNewMessage("");
-        setReplyTo(null);
-      }
-      fetchRecentChats();
-    } catch (err) {
-      if (activeChatIdRef.current === receiverId) setChatError(err.message || "Message send failed");
-    } finally {
-      setSending(false);
-    }
   };
 
   // Select profile photo
@@ -2551,13 +1985,10 @@ const Profile = ({ user, onLogout, notificationControl }) => {
                 onClick={() => {
                   cancelRecording();
                   voiceFileRef.current = null;
-                  setIsVoiceAttachment(false);
                   stopTyping();
                   activeChatIdRef.current = "";
                   setMediaFile(null);
                   setReplyTo(null);
-                  setShowChatSearch(false);
-                  setChatSearchWord("");
                   setSelectedUser(null);
                 }}
                 aria-label="Back to users"

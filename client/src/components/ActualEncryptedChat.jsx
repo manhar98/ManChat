@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 
 import { matrixManager } from "../matrix/cryptoClient.js";
 import useMobileChatViewport from "../hooks/useMobileChatViewport.js";
@@ -148,6 +148,25 @@ function ChatIcon({ name, size = 22 }) {
   );
 }
 
+const EMPTY_ROWS = [];
+
+function useKeyedState(key, initialValue) {
+  const [state, setState] = useState({ key, value: initialValue });
+  const current = state.key === key ? state.value : initialValue;
+  const setValue = useCallback(
+    (updater) =>
+      setState((prev) => {
+        const base = prev.key === key ? prev.value : initialValue;
+        return {
+          key,
+          value: typeof updater === "function" ? updater(base) : updater,
+        };
+      }),
+    [key, initialValue],
+  );
+  return [current, setValue];
+}
+
 export default function ActualEncryptedChat(props) {
   return <PersonalEncryptedChat key={props.peerId} {...props} />;
 }
@@ -158,16 +177,18 @@ function PersonalEncryptedChat({ peerId, allowed }) {
   const [room, setRoom] = useState("");
   const [pair, setPair] = useState(null);
   const [text, setText] = useState("");
-  const [rows, setRows] = useState([]);
+  const historyKey = `${room}:${pair?.own || ""}:${pair?.peer || ""}:${allowed}:${peerId}`;
+  const roomKey = `${room}:${peerId}`;
+  const [rows, setRows] = useKeyedState(historyKey, EMPTY_ROWS);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [query, setQuery] = useState("");
-  const [end, setEnd] = useState(false);
-  const [sync, setSync] = useState("Not connected");
+  const [query, setQuery] = useKeyedState(historyKey, "");
+  const [end, setEnd] = useKeyedState(historyKey, false);
+  const [sync, setSync] = useKeyedState(historyKey, "Not connected");
 
   const [candidate, setCandidate] = useState("");
-  const [limit, setLimit] = useState(100);
+  const [limit, setLimit] = useKeyedState(roomKey, 100);
 
   const [showSecurity, setShowSecurity] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
@@ -177,17 +198,19 @@ function PersonalEncryptedChat({ peerId, allowed }) {
 
   const locked = useRef(false);
   const alive = useRef(true);
-  const scope = useRef(null);
+  const scope = useRef({ room, peerId, allowed });
 
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
   const timelineRef = useRef(null);
 
-  scope.current = {
-    room,
-    peerId,
-    allowed,
-  };
+  useEffect(() => {
+    scope.current = {
+      room,
+      peerId,
+      allowed,
+    };
+  }, [room, peerId, allowed]);
 
   useEffect(() => {
     alive.current = true;
@@ -197,7 +220,7 @@ function PersonalEncryptedChat({ peerId, allowed }) {
     };
   }, []);
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     if (!allowed || !scope.current.allowed) {
       throw Error("Contact unavailable");
     }
@@ -235,7 +258,7 @@ function PersonalEncryptedChat({ peerId, allowed }) {
     }
 
     return data;
-  }
+  }, [allowed, peerId]);
 
   async function run(fn) {
     if (locked.current) return;
@@ -381,11 +404,6 @@ function PersonalEncryptedChat({ peerId, allowed }) {
   }
 
   useEffect(() => {
-    setRows([]);
-    setQuery("");
-    setEnd(false);
-    setSync("Not connected");
-
     if (!room || !pair || !allowed) return;
 
     let cancelled = false;
@@ -431,11 +449,7 @@ function PersonalEncryptedChat({ peerId, allowed }) {
       cancelled = true;
       stop();
     };
-  }, [room, pair, allowed, peerId]);
-
-  useEffect(() => {
-    setLimit(100);
-  }, [room, peerId]);
+  }, [room, pair, allowed, peerId, refresh, setRows, setEnd, setSync]);
 
   const lastMessageId = rows.at(-1)?.id;
 

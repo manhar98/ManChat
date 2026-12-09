@@ -46,14 +46,14 @@ self.addEventListener('activate',event=>{
 async function mcServeStatic(request){
   // Fetch public assets without credentials. Never cache redirects or private responses.
   let cache;
-  try { cache=await caches.open(mcStaticCache); const hit=await cache.match(request); if(hit && !mcPublicIcons.has(new URL(request.url).pathname))return hit; } catch {}
+  try { cache=await caches.open(mcStaticCache); const hit=await cache.match(request); if(hit && !mcPublicIcons.has(new URL(request.url).pathname))return hit; } catch { /* ignore */ }
   let response;
   try { response=await fetch(request,{credentials:'omit',redirect:'error'}); } catch(error) { const fallback=await cache?.match(request); if(fallback)return fallback; throw error; }
   const policy=response.headers.get('cache-control')||'';
   const type=response.headers.get('content-type')||'';
   const validType=request.destination==='script'?/javascript|ecmascript/i.test(type):request.destination==='style'?/^text\/css/i.test(type):/^image\//i.test(type);
   if(cache&&response.status===200&&response.type==='basic'&&!response.redirected&&validType&&!/private|no-store|no-cache/i.test(policy)&&!response.headers.get('vary')){
-    try { await cache.put(request,response.clone()); const keys=await cache.keys(); for(const key of keys.slice(0,Math.max(0,keys.length-80))) await cache.delete(key); } catch {}
+    try { await cache.put(request,response.clone()); const keys=await cache.keys(); for(const key of keys.slice(0,Math.max(0,keys.length-80))) await cache.delete(key); } catch { /* ignore */ }
   }
   return response;
 }
