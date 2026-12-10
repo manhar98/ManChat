@@ -1,0 +1,24 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {patch,apply}=require('../scripts/apply-step7gc.cjs');
+const {checkMatrixDeployment}=require('../services/matrixDeploymentCheck');
+const {ownershipConfig}=require('../services/matrixAccountService');
+const anchor="new URL(env.MATRIX_BASE_URL||'http://127.0.0.1:8008')";
+const env={CLIENT_URL:'https://chat.example',MATRIX_BASE_URL:'https://matrix.example',MATRIX_SERVER_NAME:'matrix.example',MATRIX_ADMIN_TOKEN:'test-token',JWT_SECRET:'x'.repeat(32),MONGO_URI:'test'};
+test('room and rotation anchor preserves surrounding source',()=>{for(const sep of [', token',',token']){const source='const b='+anchor+sep+'=env.MATRIX_ADMIN_TOKEN;';assert.equal(patch(source),"const b=new URL(require('./matrixAccountService').ownershipConfig(env).origin)"+sep+'=env.MATRIX_ADMIN_TOKEN;');}});
+test('patch idempotent',()=>{const p=patch(anchor);assert.equal(patch(p),p);});
+test('unknown and duplicate anchors refused',()=>{assert.throws(()=>patch('unknown'));assert.throws(()=>patch(anchor+';'+anchor));});
+function fixture(t,second=anchor){const root=fs.mkdtempSync(path.join(os.tmpdir(),'matrix-patch-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));fs.mkdirSync(path.join(root,'services'));const dir=path.join(root,'services');fs.writeFileSync(path.join(dir,'matrixAccountService.js'),'exports.ownershipConfig=()=>({origin:"https://matrix.example"});');fs.writeFileSync(path.join(dir,'matrixGroupRotation.js'),anchor);fs.writeFileSync(path.join(dir,'matrixRoomService.js'),second);return {root,dir};}
+test('installer makes backups, updates both, and repeats safely',t=>{const {root,dir}=fixture(t);assert.equal(apply(root),true);for(const f of ['matrixGroupRotation.js','matrixRoomService.js']){assert.equal(fs.readFileSync(path.join(dir,f),'utf8'),patch(anchor));assert.equal(fs.readFileSync(path.join(dir,f+'.step7gc.bak'),'utf8'),anchor);}assert.equal(apply(root),false);});
+test('unknown second service blocks all writes',t=>{const {root,dir}=fixture(t,'unknown');assert.throws(()=>apply(root));assert.equal(fs.readFileSync(path.join(dir,'matrixGroupRotation.js'),'utf8'),anchor);assert.equal(fs.existsSync(path.join(dir,'matrixGroupRotation.js.step7gc.bak')),false);});
+test('existing backup is not overwritten',t=>{const {root,dir}=fixture(t);const backup=path.join(dir,'matrixRoomService.js.step7gc.bak');fs.writeFileSync(backup,'keep');assert.throws(()=>apply(root));assert.equal(fs.readFileSync(backup,'utf8'),'keep');assert.equal(fs.readFileSync(path.join(dir,'matrixGroupRotation.js'),'utf8'),anchor);});
+test('local config preserved',()=>assert.equal(ownershipConfig({}).origin,'http://127.0.0.1:8008'));
+test('production denies defaults before request',()=>assert.throws(()=>ownershipConfig({NODE_ENV:'production'})));
+test('valid static configuration passes',()=>assert.deepEqual(checkMatrixDeployment(env),[]));
+test('missing server name blocked even in development env',()=>assert(checkMatrixDeployment({...env,NODE_ENV:'development',MATRIX_SERVER_NAME:''}).length));
+test('HTTP and noncanonical origins blocked',()=>{for(const value of ['http://127.0.0.1:8008','https://matrix.example/path','https://user:secret@matrix.example'])assert(checkMatrixDeployment({...env,MATRIX_BASE_URL:value}).length);});
+test('malformed credential and leaked client variables blocked without values',()=>{const issues=checkMatrixDeployment({...env,MATRIX_ADMIN_TOKEN:'private value',VITE_MATRIX_ADMIN_TOKEN:'never-print-this'});assert(issues.length>=2);assert(!issues.join(' ').includes('private value'));assert(!issues.join(' ').includes('never-print-this'));});

@@ -1,0 +1,11 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../routes/authRoutes.js'),'utf8');
+function fixture(){const routes=[];const router={get:(path,...handlers)=>routes.push({method:'GET',path,handlers}),post:(path,...handlers)=>routes.push({method:'POST',path,handlers})};const protect=(req,res,next)=>req.authorized?(req.user={_id:'507f1f77bcf86cd799439011',password:'hidden'},next()):res.status(401).json({success:false});const controllers=Object.fromEntries(['logoutAll','registerUser','loginUser','resetPassword'].map(x=>[x,()=>{}]));const module={exports:{}};vm.runInNewContext(source,{module,require:name=>{if(name==='express')return {Router:()=>router};if(name==='../middleware/authMiddleware')return protect;if(name==='../controllers/authController')return controllers;throw Error(name);}});return {routes,protect};}
+function run(handlers,authorized){const req={authorized};const res={code:200,headers:{},set(k,v){this.headers[k]=v;return this;},status(n){this.code=n;return this;},json(body){this.body=body;return this;}};let i=0;const next=()=>handlers[i++](req,res,next);next();return res;}
+test('session route requires existing auth middleware and does not cache errors',()=>{const {routes,protect}=fixture();const r=routes.find(x=>x.method==='GET'&&x.path==='/session');assert.equal(r.handlers[1],protect);const res=run(r.handlers,false);assert.equal(res.code,401);assert.equal(res.headers['Cache-Control'],'no-store');});
+test('session route returns only validated account id and no-store',()=>{const {routes}=fixture();const res=run(routes.find(x=>x.path==='/session').handlers,true);assert.equal(res.code,200);assert.equal(JSON.stringify(res.body),JSON.stringify({success:true,userId:'507f1f77bcf86cd799439011'}));assert.equal(res.headers['Cache-Control'],'no-store');});
+test('all existing auth POST routes preserved',()=>{const {routes,protect}=fixture();assert.deepEqual(routes.filter(x=>x.method==='POST').map(x=>x.path),['/logout-all','/register','/login','/reset-password']);assert.equal(routes.find(x=>x.path==='/logout-all').handlers[0],protect);});

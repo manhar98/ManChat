@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { sessionClaims, readStoredSession, clearMatchingSession, checkSession } from "../src/utils/authSession.mjs";
+const id = "507f1f77bcf86cd799439011";
+const token = `a.${Buffer.from(JSON.stringify({id,exp:2000000000})).toString("base64url")}.c`;
+const storage = (data = {}) => { const m = new Map(Object.entries(data)); return {getItem:k=>m.get(k)??null,removeItem:k=>m.delete(k),setItem:(k,v)=>m.set(k,v)}; };
+const response = (status, body) => ({ status, ok:status>=200&&status<300, json:async()=>body });
+const check = (status, body) => checkSession(token,{fetchImpl:async()=>response(status,body)});
+test("decode only valid local claim shape",()=>{assert.deepEqual(sessionClaims(token),{id,expiresAt:2000000000000}); for(const t of [null,"abc","a.b.c","a."+Buffer.from('{"exp":1}').toString('base64url')+".c"]) assert.equal(sessionClaims(t),null);});
+test("restore only matching account and token",()=>{const s=storage({token,user:JSON.stringify({id})});assert.equal(readStoredSession(s).token,token);s.setItem('user','{}');assert.equal(readStoredSession(s),null);s.setItem('user','bad json');assert.equal(readStoredSession(s),null);});
+test("old session cannot clear a newer login",()=>{const s=storage({token:'new',user:'new user'});assert.equal(clearMatchingSession(s,token),false);assert.equal(s.getItem('user'),'new user');s.setItem('token',token);assert.equal(clearMatchingSession(s,token),true);assert.equal(s.getItem('user'),null);});
+test("valid response and secure request settings",async()=>{assert.equal(await checkSession(token,{baseUrl:'https://example.test/',fetchImpl:async(url,opts)=>{assert.equal(url,'https://example.test/api/auth/session');assert.equal(opts.headers.Authorization,`Bearer ${token}`);assert.equal(opts.cache,'no-store');assert.equal(opts.redirect,'error');return response(200,{success:true,userId:id});}}),'valid');});
+test("only confirmed auth rejection logs out",async()=>{assert.equal(await check(401,{success:false,message:'Invalid or expired token; please login again'}),'invalid');assert.equal(await check(403,{success:false,message:'Account or session unavailable; please login again'}),'invalid');assert.equal(await check(403,{success:false,message:'Origin not allowed'}),'unavailable');});
+test("rate limit and server failures do not log out",async()=>{for(const status of [404,429,500,503])assert.equal(await check(status,{}),'unavailable');});
+test("malformed or mismatched successful response is not trusted",async()=>{assert.equal(await check(200,{success:true,userId:'other'}),'unavailable');assert.equal(await check(200,null),'unavailable');});
+test("network errors do not log out",async()=>{assert.equal(await checkSession(token,{fetchImpl:async()=>{throw Error('network');}}),'unavailable');});
+test("timeout and caller abort are temporary failures",async()=>{const fetchImpl=(_,o)=>new Promise((resolve,reject)=>{if(o.signal.aborted)return reject(Error('abort'));o.signal.addEventListener('abort',()=>reject(Error('abort')),{once:true});});assert.equal(await checkSession(token,{fetchImpl,timeoutMs:5}),'unavailable');const c=new AbortController();c.abort();assert.equal(await checkSession(token,{fetchImpl,signal:c.signal}),'unavailable');});
+test("malformed JWT is not sent",async()=>{assert.equal(await checkSession('bad',{fetchImpl:async()=>assert.fail('unexpected request')}),'invalid');});

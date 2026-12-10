@@ -1,0 +1,13 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {serverName,localRoom,localUser}=require('../services/matrixRoomIdentity');
+const {specs,patch,apply}=require('../scripts/apply-step7gd.cjs');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+test('local default preserved',()=>{assert.equal(serverName({}),'manchat.test');assert(localRoom('!abc:manchat.test',{}));assert(localUser('@bob:manchat.test',{}));});
+test('production requires explicit namespace',()=>assert.throws(()=>localRoom('!abc:manchat.test',{NODE_ENV:'production'}),/configuration/));
+test('configured namespace exact including port',()=>{const e={NODE_ENV:'production',MATRIX_SERVER_NAME:'matrix.example:8448'};assert(localRoom('!abc:matrix.example:8448',e));assert(localUser('@bob:matrix.example:8448',e));for(const id of ['!abc:matrix.example','!abc:matrix.example:8448.evil','!abc:manchat.test','!abc:matrix.example:8448/'])assert(!localRoom(id,e));assert(!localUser('@bob:matrix.example:8448.evil',e));});
+test('invalid configured namespace rejected',()=>assert.throws(()=>serverName({MATRIX_SERVER_NAME:'https://matrix.example'}),/configuration/));
+test('each patch preserves unrelated source and repeats',()=>{for(const pairs of Object.values(specs)){const src='// sentinel\r\n'+pairs.map(p=>p[0]).join('\r\n').replace(/\r?\n/g,'\r\n');const result=patch(src,pairs);assert(result.startsWith('// sentinel\r\n'));assert.equal(patch(result,pairs),result);}});
+test('unknown source rejected',()=>assert.throws(()=>patch('// unknown',Object.values(specs)[0]),/anchor/));
+test('installer backs up originals and refuses incompatible second file before writes',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'matrix-7gd-'));try{const put=(name,value)=>{const p=path.join(dir,name);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,value);};for(const [name,pairs] of Object.entries(specs))put(name,pairs.map(x=>x[0]).join('\n'));put('server/services/matrixRoomIdentity.js','');put('client/src/matrix/matrixEndpoint.mjs','');const names=Object.keys(specs),first=path.join(dir,names[0]),second=path.join(dir,names[1]);const original=fs.readFileSync(first,'utf8'),original2=fs.readFileSync(second,'utf8');fs.writeFileSync(second,'unknown');assert.throws(()=>apply(dir));assert.equal(fs.readFileSync(first,'utf8'),original);assert(!fs.existsSync(first+'.step7gd.bak'));fs.writeFileSync(second,original2);assert.equal(apply(dir),names.length);assert.equal(fs.readFileSync(first+'.step7gd.bak','utf8'),original);assert.equal(apply(dir),0);}finally{fs.rmSync(dir,{recursive:true,force:true});}});

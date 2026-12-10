@@ -1,0 +1,18 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { verifyOwnership, ownershipConfig } = require('../services/matrixAccountService');
+const prod = {NODE_ENV:'production', MATRIX_BASE_URL:'https://matrix.example', MATRIX_SERVER_NAME:'example.org'};
+const dev = {};
+const who = {user_id:'@mc_test:example.org', device_id:'D1', is_guest:false};
+const ok = data => async () => ({ok:true,json:async()=>data});
+test('local defaults unchanged',()=>assert.deepEqual(ownershipConfig(dev),{origin:'http://127.0.0.1:8008',serverName:'manchat.test'}));
+test('local identity accepted',async()=>assert.equal(await verifyOwnership('test-token',ok({...who,user_id:'@mc_test:manchat.test'}),dev),'@mc_test:manchat.test'));
+test('production requires explicit config before network',async()=>{let calls=0;for(const e of [{NODE_ENV:'production'},{...prod,MATRIX_SERVER_NAME:undefined}])await assert.rejects(verifyOwnership('test-token',async()=>{calls++;},e));assert.equal(calls,0);});
+test('production rejects unsafe origin before network',async()=>{let calls=0;for(const url of ['http://127.0.0.1:8008','https://user:pw@matrix.example','https://matrix.example/path','https://matrix.example/?q=1','https://matrix.example/#x'])await assert.rejects(verifyOwnership('test-token',async()=>{calls++;},{...prod,MATRIX_BASE_URL:url}));assert.equal(calls,0);});
+test('production uses exact configured origin and rejects redirects',async()=>{const result=await verifyOwnership('test-token',async(url,opts)=>{assert.equal(url,'https://matrix.example/_matrix/client/v3/account/whoami');assert.equal(opts.headers.Authorization,'Bearer test-token');assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');return {ok:true,json:async()=>who};},prod);assert.equal(result,who.user_id);});
+test('foreign identity rejected including suffix tricks',async()=>{for(const id of ['@mc_test:manchat.test','@mc_test:evil.example.org','@mc_test:example.org.evil'])await assert.rejects(verifyOwnership('test-token',ok({...who,user_id:id}),prod));});
+test('guest and malformed device rejected',async()=>{for(const change of [{is_guest:true},{device_id:null},{device_id:42},{device_id:' '},{device_id:'x'.repeat(256)}])await assert.rejects(verifyOwnership('test-token',ok({...who,...change}),prod));});
+test('invalid credential never sent',async()=>{let calls=0;for(const token of ['',null,'contains space','x\n'])await assert.rejects(verifyOwnership(token,async()=>{calls++;},prod));assert.equal(calls,0);});
+test('upstream HTTP failures reject ownership',async()=>assert.rejects(verifyOwnership('test-token',async()=>({ok:false}),prod)));
+test('invalid server name rejected',()=>assert.throws(()=>ownershipConfig({...prod,MATRIX_SERVER_NAME:'example.org/path'})));

@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {localCryptoPilotAllowed,isMatrixUser,isMatrixRoom,mediaId,mediaDownloadUrl,LOCAL_MATRIX_ORIGIN,LOCAL_SERVER_NAME} from '../src/matrix/matrixEndpoint.mjs';
+test('local secure development allowed',()=>assert(localCryptoPilotAllowed({dev:true,secure:true,hostname:'localhost'})));
+test('production preview, LAN and insecure contexts blocked',()=>{for(const e of [{dev:false,secure:true,hostname:'localhost'},{dev:true,secure:true,hostname:'192.168.1.2'},{dev:true,secure:false,hostname:'localhost'},{}])assert(!localCryptoPilotAllowed(e));});
+test('local identity and room defaults',()=>{assert(isMatrixUser('@bob:manchat.test'));assert(isMatrixRoom('!abc:manchat.test'));assert(!isMatrixUser('@bob:manchat.test.evil'));assert(!isMatrixRoom('!abc:evil.test'));});
+test('explicit configured namespace with port',()=>{assert(isMatrixUser('@bob:matrix.example:8448','matrix.example:8448'));assert(isMatrixRoom('!abc:matrix.example:8448','matrix.example:8448'));assert(!isMatrixUser('@bob:matrix.example','matrix.example:8448'));});
+test('reject malformed and foreign media URI',()=>{for(const u of ['mxc://evil.test/abc','mxc://manchat.test.evil/abc','mxc://manchat.test/../abc','mxc://manchat.test/abc?x=1','mxc://manchat.test/abc%2Fdef','https://manchat.test/abc'])assert.throws(()=>mediaId(u));});
+test('explicit local HTTP only',()=>{const u='mxc://manchat.test/abc';assert.throws(()=>mediaDownloadUrl(LOCAL_MATRIX_ORIGIN,LOCAL_SERVER_NAME,u));assert.equal(mediaDownloadUrl(LOCAL_MATRIX_ORIGIN,LOCAL_SERVER_NAME,u,{allowLocalHttp:true}),'http://127.0.0.1:8008/_matrix/client/v1/media/download/manchat.test/abc');});
+test('HTTPS URL fixed to configured origin',()=>assert.equal(mediaDownloadUrl('https://matrix.example','matrix.example:8448','mxc://matrix.example:8448/abc'),'https://matrix.example/_matrix/client/v1/media/download/matrix.example%3A8448/abc'));
+test('unsafe origin rejected',()=>{for(const o of ['http://evil.test','https://user:pass@matrix.example','https://matrix.example/path','https://matrix.example?x=1','https://matrix.example/#x'])assert.throws(()=>mediaDownloadUrl(o,'matrix.example','mxc://matrix.example/abc',{allowLocalHttp:true}));});

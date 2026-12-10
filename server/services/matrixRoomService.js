@@ -1,5 +1,6 @@
 'use strict';
 const {createHash}=require('node:crypto');
+const {localRoom}=require('./matrixRoomIdentity');
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const equal=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 function descriptor(kind,self,id,data){
@@ -7,7 +8,7 @@ function descriptor(kind,self,id,data){
  const marker=JSON.stringify([data.groupId,data.creator,data.onlyAdminsCanSend,data.members.map(m=>[m.user,m.role]).sort((a,b)=>a[0].localeCompare(b[0]))]);
  return {key:'g:'+id,fingerprint:hash(marker),users:data.members.map(m=>m.user),own:data.own,creator:data.creator,marker};
 }
-function validRoomId(id){return typeof id==='string'&&/^![A-Za-z0-9_-]{1,200}:manchat\.test$/.test(id);}
+function validRoomId(id,env=process.env){return localRoom(id,env);}
 function verifyState(state,d){
  if(!Array.isArray(state))throw Error('Room state unavailable');
  const get=t=>state.find(e=>e.type===t&&e.state_key==='');
@@ -18,8 +19,8 @@ function verifyState(state,d){
  if(d.marker&&get('org.manchat.group.v1')?.content?.roster!==d.marker)throw Error('Group roster mismatch');
 }
 async function inspect(id,env=process.env,request=fetch){
- if(!validRoomId(id))throw Error('Invalid room ID');
- const b=new URL(env.MATRIX_BASE_URL||'http://127.0.0.1:8008'),token=env.MATRIX_ADMIN_TOKEN;
+ if(!validRoomId(id,env))throw Error('Invalid room ID');
+ const b=new URL(require('./matrixAccountService').ownershipConfig(env).origin),token=env.MATRIX_ADMIN_TOKEN;
  if(b.username||b.password||b.search||b.hash||b.pathname!=='/'||!(b.protocol==='https:'||(b.protocol==='http:'&&['localhost','127.0.0.1'].includes(b.hostname)))||!token||!/^[-\x21-\x7e]{1,4096}$/.test(token))throw Error('Invalid server configuration');
  const res=await request(b.origin+'/_synapse/admin/v1/rooms/'+encodeURIComponent(id)+'/state',{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(8000),cache:'no-store'});
  if(!res.ok)throw Error('Room verification unavailable');return (await res.json()).state;

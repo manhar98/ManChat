@@ -1,11 +1,12 @@
 'use strict';
 const {createHash}=require('node:crypto');
+const {localUser}=require('./matrixRoomIdentity');
 const {validRoomId,verifyState,inspect,mapping}=require('./matrixRoomService');
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const locks=new Set();
 async function adminCall(id,suffix='',method='GET',body,env=process.env,request=fetch){
- if(!validRoomId(id))throw Error('Invalid local room');
- const b=new URL(env.MATRIX_BASE_URL||'http://127.0.0.1:8008'), token=env.MATRIX_ADMIN_TOKEN;
+ if(!validRoomId(id,env))throw Error('Invalid local room');
+ const b=new URL(require('./matrixAccountService').ownershipConfig(env).origin), token=env.MATRIX_ADMIN_TOKEN;
  if(b.username||b.password||b.search||b.hash||b.pathname!=='/'||!(b.protocol==='https:'||(b.protocol==='http:'&&['localhost','127.0.0.1'].includes(b.hostname)))||!token||! /^[\x21-\x7e]{1,4096}$/.test(token))throw Error('Invalid server configuration');
  const r=await request(b.origin+'/_synapse/admin/v1/rooms/'+encodeURIComponent(id)+suffix,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(45000)});
  if(!r.ok)throw Error('Matrix room operation failed');return r.json();
@@ -13,7 +14,7 @@ async function adminCall(id,suffix='',method='GET',body,env=process.env,request=
 function oldState(state,row,d){
  const get=t=>state.find(e=>e.type===t&&e.state_key==='');
  const create=get('m.room.create'),marker=get('org.manchat.group.v1')?.content?.roster;
- if(!create||create.sender!==d.creator||create.content?.['m.federate']!==false||get('m.room.encryption')?.content?.algorithm!=='m.megolm.v1.aes-sha2'||typeof marker!=='string'||hash(marker)!==row.fingerprint||state.some(e=>e.type==='m.room.member'&&!/^@[^:\s]+:manchat\.test$/.test(e.state_key)))throw Error('Old room ownership or state invalid');
+ if(!create||create.sender!==d.creator||create.content?.['m.federate']!==false||get('m.room.encryption')?.content?.algorithm!=='m.megolm.v1.aes-sha2'||typeof marker!=='string'||hash(marker)!==row.fingerprint||state.some(e=>e.type==='m.room.member'&&!localUser(e.state_key)))throw Error('Old room ownership or state invalid');
 }
 async function retire(id,row,d,{inspectState=inspect,call=adminCall}={}){
  oldState(await inspectState(id),row,d);

@@ -1,7 +1,9 @@
-export const BASE='http://127.0.0.1:8008';
+import {LOCAL_MATRIX_ORIGIN,LOCAL_SERVER_NAME,isMatrixUser} from './matrixEndpoint.mjs';
+export const BASE=LOCAL_MATRIX_ORIGIN;
+export const SERVER_NAME=LOCAL_SERVER_NAME;
 export const KEY='manchat.actual.matrix.v1';
 export function checkIdentity(link,session,who){
- if(typeof link!=='string'||!/^@[^:\s]+:manchat\.test$/.test(link)||session?.userId!==link||who?.user_id!==link||!session.deviceId||who.device_id!==session.deviceId||who.is_guest===true||!session.accessToken)throw Error('Matrix identity mismatch');
+ if(!isMatrixUser(link,SERVER_NAME)||session?.userId!==link||who?.user_id!==link||!session.deviceId||who.device_id!==session.deviceId||who.is_guest===true||!session.accessToken)throw Error('Matrix identity mismatch');
 }
 export function prefix(account,s){return 'manchat-actual-'+encodeURIComponent(account)+'-'+encodeURIComponent(s.userId)+'-'+encodeURIComponent(s.deviceId);}
 export async function linkedAccount(api,token,fetcher=fetch){if(!token)throw Error('ManChat login required');const r=await fetcher(api+'/api/matrix-account',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok||!d.success||typeof d.matrixUserId!=='string')throw Error('Link Matrix account first');return d.matrixUserId;}
@@ -33,5 +35,5 @@ export function makeManager({createClient,strictMode,storage,locks,identity,getL
  async function close(){if(busy)throw Error('Wait for Matrix connection operation to finish');busy=true;stopWatch();const a=active;active=null;try{if(a){a.client.stopClient();await a.client.logout();}else{const raw=storage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(s.account!==identity().account)throw Error('Saved session belongs to another account');await createClient({baseUrl:BASE,userId:s.userId,deviceId:s.deviceId,accessToken:s.accessToken}).logout();}}storage.removeItem(KEY);}finally{release?.();release=null;busy=false;}}
  return {open,info,client,close,revalidate};
 }
-export async function devices(client,user){if(!/^@[^:\s]+:manchat\.test$/.test(user))throw Error('Local Matrix user required');const map=(await client.getCrypto().getUserDeviceInfo([user],true)).get(user);return Array.from(map||[],([id,d])=>({id,fingerprint:d.getFingerprint()})).filter(d=>d.fingerprint);}
+export async function devices(client,user){if(!isMatrixUser(user,SERVER_NAME))throw Error('Local Matrix user required');const map=(await client.getCrypto().getUserDeviceInfo([user],true)).get(user);return Array.from(map||[],([id,d])=>({id,fingerprint:d.getFingerprint()})).filter(d=>d.fingerprint);}
 export async function verify(client,user,id,fingerprint){const d=(await devices(client,user)).find(x=>x.id===id);if(!d||!fingerprint||d.fingerprint!==fingerprint.trim())throw Error('Fingerprint mismatch');await client.getCrypto().setDeviceVerified(user,id,true);}

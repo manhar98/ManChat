@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { matrixRecoveryFields as fields, matrixRecoveryMessage as message } from "../src/utils/matrixRecovery.mjs";
+const valid = {enabled:true, confirmed:true, matrixPassword:"SeparateMatrix123", password:"ManChatPassword123"};
+test("normal reset sends no Matrix fields even with stale form values",()=>assert.deepEqual(fields({...valid,enabled:false}),{}));
+test("optional reset sends explicit separate credentials",()=>assert.deepEqual(fields(valid),{matrixAction:"reset",matrixPassword:valid.matrixPassword,matrixConfirmation:"REVOKE_MATRIX_DEVICES"}));
+test("missing acknowledgement rejected",()=>assert.throws(()=>fields({...valid,confirmed:false})));
+test("short, identical, NUL and oversized UTF-8 passwords rejected",()=>{for(const matrixPassword of ["short",valid.password,"Separate\0Matrix123","😀".repeat(19)])assert.throws(()=>fields({...valid,matrixPassword}));});
+test("normal reset recognizes canonical and legacy statuses",()=>{for(const status of ["not_requested","not-requested"])assert.match(message(status,false),/Matrix password unchanged/);});
+test("confirmed recovery success reports device logout",()=>assert.match(message("completed",true),/Matrix devices logged out/));
+test("partial failure and missing mapping are distinct",()=>{assert.match(message("unconfirmed",true),/unconfirmed/);assert.match(message("not_linked",true),/no Matrix account linked/);});
+test("unexpected status never promises Matrix success or unchanged password",()=>{for(const [status,requested] of [["completed",false],["not_requested",true],[undefined,true],["unknown",false]])assert.match(message(status,requested),/status is unavailable/);});

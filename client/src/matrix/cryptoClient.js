@@ -1,5 +1,7 @@
 
 import { createClient } from "matrix-js-sdk";
+import { localCryptoPilotAllowed } from "./matrixEndpoint.mjs";
+const pilotAllowed = () => localCryptoPilotAllowed({dev: import.meta.env.DEV, hostname: location.hostname, secure: window.isSecureContext});
 
 import {
   OnlySignedDevicesIsolationMode,
@@ -57,11 +59,7 @@ const manager = makeManager({
 
   locks: navigator.locks,
 
-  secure: () =>
-    window.isSecureContext &&
-    ["localhost", "127.0.0.1"].includes(
-      location.hostname
-    ),
+  secure: pilotAllowed,
 
   identity: getIdentity,
 
@@ -205,6 +203,8 @@ export async function resumeSavedMatrixSession() {
 
 async function close() {
   automaticPaused = true;
+  // Outside the pilot do not contact localhost or delete saved keys.
+  if (!pilotAllowed()) return;
 
   if (closeTask) {
     return closeTask;

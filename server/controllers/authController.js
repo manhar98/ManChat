@@ -1,59 +1,171 @@
 
 const User = require("../models/User");
-const { OTP } = require("../models/OTP");
-const { consumeGrant, validPhone } = require("../utils/otpGrant");
-const {options,applyMatrixAction}=require("../services/matrixSessionService");
+
+const OTP = require("../models/SmsOTP");
+
+const {
+  consumeGrant,
+  validPhone,
+} = require("../utils/otpGrant");
+
+const {
+  options,
+  applyMatrixAction,
+} = require("../services/matrixSessionService");
+
 const bcrypt = require("bcryptjs");
-const { issueToken, validSecret } = require("../utils/sessionSecurity");
-const disconnect = (req, id) => { try { req.app.get("io")?.in(String(id)).disconnectSockets(true); } catch { /* HTTP revocation remains effective */ } };
+
+const {
+  issueToken,
+  validSecret,
+} = require("../utils/sessionSecurity");
+
+// DISCONNECT EXISTING USER SOCKET SESSIONS
+
+
 
 // REGISTER USER
+
+const disconnect = (req, id) => {
+  try {
+    req.app.get("io")
+      ?.in(String(id))
+      .disconnectSockets(true);
+  } catch {
+    // HTTP session revocation remains effective
+  }
+};
+
+
+// REGISTER USER — ADVANCED SECURITY
+
 const registerUser = async (req, res) => {
   try {
+    // VALIDATE JWT CONFIGURATION
+
     validSecret();
-    const { name, phone, password, verificationToken } = req.body || {};
 
-    if (typeof name !== "string" || !name.trim() || !validPhone(phone) || typeof password !== "string") {
+    const {
+      name,
+      phone,
+      password,
+      verificationToken,
+    } = req.body || {};
+
+    // FULL NAME VALIDATION
+
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      name.trim().length > 100
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Please fill all fields",
+        message:
+          "Enter a valid name (maximum 100 characters)",
       });
     }
 
-    if (password.length < 10 || Buffer.byteLength(password, "utf8") > 72) {
+    const fullName = name.trim();
+
+    // INDIAN MOBILE NUMBER VALIDATION
+
+    if (
+      !validPhone(phone) ||
+      !/^[6-9]\d{9}$/.test(phone)
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Password must be at least 10 characters and at most 72 UTF-8 bytes",
+        message:
+          "Enter a valid 10 digit mobile number",
       });
     }
 
-    const existingUser = await User.findOne({ phone });
+    // PASSWORD VALIDATION
+
+    if (
+      typeof password !== "string" ||
+      password.length < 10 ||
+      Buffer.byteLength(password, "utf8") > 72
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Password must be at least 10 characters and at most 72 UTF-8 bytes",
+      });
+    }
+
+    // VERIFICATION TOKEN FORMAT
+
+    if (
+      typeof verificationToken !== "string" ||
+      !/^[a-f0-9]{64}$/.test(verificationToken)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Verify a new OTP before registration",
+      });
+    }
+
+    // ATOMIC SINGLE-USE OTP VERIFICATION
+
+    const verified = await consumeGrant(OTP, {
+      phone,
+      purpose: "register",
+      token: verificationToken,
+      retainChallenge: true,
+    });
+
+    if (!verified) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Verify a new OTP before registration",
+      });
+    }
+
+    // CHECK EXISTING ACCOUNT
+    // ONLY AFTER MOBILE VERIFICATION
+
+    const existingUser = await User.findOne({
+      phone,
+    });
 
     if (existingUser) {
       return res.status(400).json({
         success: false,
-        message: "Mobile number already registered",
+        message:
+          "Mobile number already registered",
       });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 12);
+    // SECURE PASSWORD HASHING
 
-    if (!await consumeGrant(OTP,{phone,purpose:'register',token:verificationToken})) {
-      return res.status(400).json({success:false,message:'Verify a new OTP before registration'});
-    }
+    const hashedPassword = await bcrypt.hash(
+      password,
+      12
+    );
+
+    // CREATE VERIFIED USER
 
     const user = await User.create({
-      name,
+      name: fullName,
       phone,
       password: hashedPassword,
       isPhoneVerified: true,
     });
 
+    // GENERATE SECURE SESSION TOKEN
+
     const token = issueToken(user);
+
+    // SUCCESS RESPONSE
 
     return res.status(201).json({
       success: true,
       message: "Registration successful",
+
       user: {
         id: user._id,
         name: user.name,
@@ -61,9 +173,33 @@ const registerUser = async (req, res) => {
         profilePicture: user.profilePicture,
         isPhoneVerified: user.isPhoneVerified,
       },
+
       token,
     });
+
   } catch (error) {
+
+    // HANDLE DUPLICATE PHONE DATABASE RACE
+
+    if (
+      error?.code === 11000 &&
+      (
+        error.keyPattern?.phone === 1 ||
+        Object.hasOwn(
+          error.keyValue || {},
+          "phone"
+        )
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Mobile number already registered",
+      });
+    }
+
+    // DO NOT EXPOSE INTERNAL ERROR DETAILS
+
     return res.status(500).json({
       success: false,
       message: "Authentication service failed",
@@ -71,58 +207,107 @@ const registerUser = async (req, res) => {
   }
 };
 
+
+
+// DISCONNECT EXISTING USER SOCKET SESSIONS
+
+
+
+
 // LOGIN USER
+
+// DUMMY PASSWORD HASH
+// Used to reduce account enumeration timing differences
+
+const DUMMY_PASSWORD_HASH =
+  "$2b$12$abcdefghijklmnopqrstuumdMP14O4anTEP99ADZcyRjdWh/pWp9y";
+
+// LOGIN USER — ADVANCED SECURITY
+
 const loginUser = async (req, res) => {
   try {
+    // VALIDATE JWT CONFIGURATION
+
+    validSecret();
+
     const { phone, password } = req.body || {};
 
-    if (!validPhone(phone) || typeof password !== "string" || !password || Buffer.byteLength(password, "utf8") > 72) {
+    // MOBILE NUMBER VALIDATION
+
+    if (!validPhone(phone)) {
       return res.status(400).json({
         success: false,
-        message: "Phone and password are required",
+        message: "Enter a valid 10 digit mobile number",
       });
     }
 
-    const user = await User.findOne({ phone });
+    // PASSWORD VALIDATION
 
-    if (!user) {
-      return res.status(401).json({
+    if (
+      typeof password !== "string" ||
+      !password ||
+      Buffer.byteLength(password, "utf8") > 72
+    ) {
+      return res.status(400).json({
         success: false,
-        message: "Invalid phone number or password",
+        message: "Enter a valid password",
       });
     }
+
+    // FIND ACCOUNT
+
+    const user = await User.findOne({
+      phone,
+    });
+
+    // PASSWORD COMPARISON
+    // Perform bcrypt work even if account does not exist
+
+    const passwordHash =
+      user?.password || DUMMY_PASSWORD_HASH;
 
     const isPasswordCorrect = await bcrypt.compare(
       password,
-      user.password
+      passwordHash
     );
 
-    if (!isPasswordCorrect) {
+    // GENERIC INVALID CREDENTIALS RESPONSE
+
+    if (!user || !isPasswordCorrect) {
       return res.status(401).json({
         success: false,
         message: "Invalid phone number or password",
       });
     }
 
-    if (!user.isPhoneVerified) {
+    // UNVERIFIED ACCOUNT PROTECTION
+
+    if (user.isPhoneVerified !== true) {
       return res.status(403).json({
         success: false,
         message: "Please verify your mobile number first",
       });
     }
 
-    if (user.isBlocked) {
+    // BLOCKED ACCOUNT PROTECTION
+
+    if (user.isBlocked === true) {
       return res.status(403).json({
         success: false,
         message: "Your account is blocked",
       });
     }
 
+    // GENERATE SECURE JWT TOKEN
+
     const token = issueToken(user);
+
+    // SUCCESS RESPONSE
 
     return res.status(200).json({
       success: true,
       message: "Login successful",
+
       user: {
         id: user._id,
         name: user.name,
@@ -131,9 +316,13 @@ const loginUser = async (req, res) => {
         about: user.about,
         isPhoneVerified: user.isPhoneVerified,
       },
+
       token,
     });
+
   } catch (error) {
+    // NEVER EXPOSE INTERNAL ERROR DETAILS
+
     return res.status(500).json({
       success: false,
       message: "Authentication service failed",
@@ -141,52 +330,105 @@ const loginUser = async (req, res) => {
   }
 };
 
+
 // RESET PASSWORD
 const resetPassword = async (req, res) => {
+  const rejectGrant = () => res.status(400).json({
+    success: false,
+    message: "Verify a new OTP before resetting password",
+  });
+
   try {
     const { phone, password, verificationToken } = req.body || {};
-    let matrixOption;try{matrixOption=options(req.body||{},true);}catch{return res.status(400).json({success:false,message:"Invalid Matrix recovery confirmation or password"});}
 
-    if (!validPhone(phone) || typeof password !== "string") {
+    if (!validPhone(phone) || !/^[6-9]\d{9}$/.test(phone)) {
       return res.status(400).json({
         success: false,
-        message: "Phone and new password are required",
+        message: "Enter a valid 10 digit Indian mobile number",
       });
     }
 
-    if (password.length < 10 || Buffer.byteLength(password, "utf8") > 72) {
+    if (typeof password !== "string" || password.length < 10 ||
+        Buffer.byteLength(password, "utf8") > 72) {
       return res.status(400).json({
         success: false,
         message: "Password must be at least 10 characters and at most 72 UTF-8 bytes",
       });
     }
 
-    const user = await User.findOne({ phone });
+    if (typeof verificationToken !== "string" ||
+        !/^[a-f0-9]{64}$/.test(verificationToken)) {
+      return rejectGrant();
+    }
 
-    if (!user) {
-      return res.status(404).json({
+    let matrixOption;
+    try {
+      matrixOption = options(req.body || {}, true);
+    } catch {
+      return res.status(400).json({
         success: false,
-        message: "User not found",
+        message: "Invalid Matrix recovery confirmation or password",
       });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 12);
-
-    if (!await consumeGrant(OTP,{phone,purpose:'reset-password',token:verificationToken})) {
-      return res.status(400).json({success:false,message:'Verify a new OTP before resetting password'});
+    // Authenticate the recovery request before account lookup or bcrypt work.
+    if (!await consumeGrant(OTP, {
+      phone,
+      purpose: "reset-password",
+      token: verificationToken,
+      retainChallenge: true,
+    })) {
+      return rejectGrant();
     }
 
-    const result = await User.updateOne({ _id: user._id }, { $set: { password: hashedPassword }, $inc: { sessionVersion: 1 } });
-    if (!result.matchedCount) return res.status(409).json({success:false,message:"Account changed; retry"});
+    const user = await User.findOne({ phone });
+    if (!user) return rejectGrant();
+
+    // Optimistic concurrency: do not overwrite a newer password/session update.
+    const sessionVersion = user.sessionVersion ?? 0;
+    if (!Number.isSafeInteger(sessionVersion) || sessionVersion < 0 ||
+        sessionVersion >= Number.MAX_SAFE_INTEGER) {
+      return res.status(409).json({
+        success: false,
+        message: "Account changed; request a new OTP",
+      });
+    }
+    const versionFilter = sessionVersion === 0
+      ? { $or: [{ sessionVersion: 0 }, { sessionVersion: { $exists: false } }] }
+      : { sessionVersion };
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+    const result = await User.updateOne(
+      { _id: user._id, ...versionFilter },
+      { $set: { password: hashedPassword }, $inc: { sessionVersion: 1 } }
+    );
+
+    if (result.matchedCount !== 1) {
+      return res.status(409).json({
+        success: false,
+        message: "Account changed; request a new OTP",
+      });
+    }
+
     disconnect(req, user._id);
-    const matrixStatus=await applyMatrixAction(user._id,matrixOption);
+
+    // The ManChat password has already changed. Do not report it as failed
+    // merely because optional Matrix recovery failed or timed out.
+    let matrixStatus;
+    try {
+      matrixStatus = await applyMatrixAction(user._id, matrixOption);
+    } catch {
+      matrixStatus = matrixOption ? "unconfirmed" : "not-requested";
+    }
 
     return res.status(200).json({
       success: true,
       matrixStatus,
-      message: matrixStatus==='unconfirmed'?"ManChat password reset successful; Matrix reset unconfirmed. Contact administrator before retrying.":"Password reset successful. Please login with your new password.",
+      message: matrixStatus === "unconfirmed"
+        ? "ManChat password reset successful; Matrix reset unconfirmed. Contact administrator before retrying."
+        : "Password reset successful. Please login with your new password.",
     });
-  } catch (error) {
+  } catch {
     return res.status(500).json({
       success: false,
       message: "Authentication service failed",

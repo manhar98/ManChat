@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {matrixRecoveryAllowed} from '../src/utils/matrixRecovery.mjs';
+const source=readFileSync(new URL('../src/components/MatrixAccountSettings.jsx',import.meta.url),'utf8');
+test('production build cannot activate local pilot',()=>assert.equal(matrixRecoveryAllowed({dev:false,hostname:'localhost'}),false));
+test('local pilot allowed only with explicit development and loopback',()=>{assert.equal(matrixRecoveryAllowed({dev:true,hostname:'localhost'}),true);assert.equal(matrixRecoveryAllowed({dev:true,hostname:'192.168.1.4'}),false);});
+test('component applies secure context and shared build policy',()=>{assert.match(source,/const localPilot=window\.isSecureContext/);assert.match(source,/matrixRecoveryAllowed\(\{dev:import\.meta\.env\.DEV,hostname:location\.hostname\}\)/);});
+test('link and create have handler-level guard',()=>{assert.match(source,/if\(link\)\{if\(!localPilot\)throw/);assert.match(source,/async function createAccount\(\).*?if\(!localPilot\)throw/);});
+test('destructive revocation guarded before confirmation and fetch',()=>assert.match(source,/async function logoutEverywhere\(\)\{\s*if\(!localPilot\|\|!confirmed\|\|!currentPassword\|\|busy\)return;/));
+test('pilot controls hidden but check link retained',()=>{const start=source.indexOf('{localPilot ? <>'),end=source.indexOf('</> : <p>',start);assert.ok(start>0&&end>start);assert.ok(source.indexOf('Check link</button>')<start);for(const text of ['Verify and link','Create and link Matrix account','Revoke Matrix devices and logout all ManChat sessions','<MatrixPushPilot/>'])assert.ok(source.slice(start,end).includes(text));});

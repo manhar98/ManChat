@@ -1,5 +1,9 @@
-require("dotenv").config();
-const dns = require("dns");
+require("dotenv").config({ quiet: true });
+const { loadConfig } = require("./config/productionConfig");
+const { listen, createShutdown } = require("./services/serverLifecycle");
+let runtimeConfig;
+try { runtimeConfig = loadConfig(); }
+catch (error) { console.error(error.message); process.exit(1); }
 const express = require("express");
 const cors = require("cors");
 const http = require("http");
@@ -24,12 +28,13 @@ const registerCallEvents = require("./socket/callSignaling");
 const registerGroupCallEvents = require("./socket/groupCallSignaling");
 const registerGroupVideoCallEvents = require("./socket/groupVideoCallSignaling");
 const { startStatusCleanup } = require("./controllers/statusController");
-dns.setServers(["8.8.8.8", "8.8.4.4"]);
 const app = express();
+app.set("trust proxy", runtimeConfig.trustProxy);
+let serving = false;
 // SECURITY_STEP_7
-const monitoring = require("./middleware/securityMonitoring").createMonitoring({ready:()=>mongoose.connection.readyState===1});
+const monitoring = require("./middleware/securityMonitoring").createMonitoring({ready:()=>serving && mongoose.connection.readyState===1});
 app.use(monitoring.request);
-const origin = process.env.CLIENT_URL || "http://localhost:5173";
+const origin = runtimeConfig.origin;
 // SECURITY_STEP_2
 const apiSecurity = require("./middleware/apiSecurity");
 apiSecurity.install(app, origin);
@@ -195,22 +200,33 @@ io.on("connection", (socket) => {
     console.log("User disconnected:", userId, reason);
   });
 });
-const PORT = process.env.PORT || 5000;
+const PORT = runtimeConfig.port;
+const lifecycle = createShutdown({ io, mongoose });
+function stopServer(code = 0) {
+  serving = false;
+  void lifecycle.shutdown(code);
+}
+process.once("SIGTERM", () => stopServer());
+process.once("SIGINT", () => stopServer());
 const startServer = async () => {
   try {
     await connectDB();
+    if (lifecycle.isStopping()) return;
     await registerCallEvents.recoverStaleCalls();
     await registerGroupCallEvents.recoverStaleCalls();
     await require("./models/GroupVideoCall").init();
     await registerGroupVideoCallEvents.recoverStaleCalls();
+    if (lifecycle.isStopping()) return;
+    await listen(server, PORT);
+    server.on("error", () => { console.error("HTTP server error"); stopServer(1); });
+    if (lifecycle.isStopping()) return;
     startStatusCleanup();
-    server.listen(PORT, () => {
-      console.log(`Man Chat Server running on port ${PORT}`);
-      console.log("Socket.IO is ready");
-    });
+    serving = true;
+    console.log(`Man Chat Server running on port ${PORT}`);
+    console.log("Socket.IO is ready");
   } catch (error) {
-    console.error("Server Startup Failed:", error.message);
-    process.exit(1);
+    console.error(error?.code === "EADDRINUSE" ? "Server startup failed: port already in use" : "Server startup failed (check configuration and database)");
+    stopServer(1);
   }
 };
 startServer();
