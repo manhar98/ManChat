@@ -29,7 +29,7 @@ function RemoteAudio({ stream, audioControls }) {
   return <audio ref={ref} autoPlay playsInline hidden />;
 }
 
-export default forwardRef(function GroupVoiceCall({ socket, userId, apiUrl = 'http://localhost:5000', authToken }, ref) {
+export default forwardRef(function GroupVoiceCall({ socket, userId,  apiUrl = (import.meta.env.VITE_API_URL || "http://localhost:5000"), authToken }, ref) {
   const session = useRef(null);
   const timer = useRef(null);
   const sounds = useRef(null);

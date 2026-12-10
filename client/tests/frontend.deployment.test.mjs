@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validateFrontendBuild as validate } from '../config/frontendDeployment.mjs';
+const good = { VITE_API_URL: 'https://api.example.invalid' };
+test('explicit HTTPS origin accepted', () => assert.equal(validate(good), good.VITE_API_URL));
+test('missing or blank URL rejected', () => { for (const e of [{}, {VITE_API_URL:''}]) assert.throws(() => validate(e), /VITE_API_URL/); });
+test('HTTP rejected', () => assert.throws(() => validate({VITE_API_URL:'http://api.example.invalid'}), /VITE_API_URL/));
+test('localhost and IP origins rejected', () => { for (const host of ['localhost','dev.localhost','127.0.0.1','[::1]','192.168.1.2','dev.local']) assert.throws(() => validate({VITE_API_URL:'https://'+host}), /VITE_API_URL/); });
+test('path, credentials, query and fragment rejected', () => { for (const url of ['https://api.example.invalid/','https://api.example.invalid/api','https://u:p@api.example.invalid','https://api.example.invalid?q=1','https://api.example.invalid#x']) assert.throws(() => validate({VITE_API_URL:url}), /VITE_API_URL/); });
+test('private variable names rejected without their values', () => { for(const key of ['VITE_JWT_SECRET','VITE_MATRIX_ADMIN_TOKEN','VITE_MONGO_URI','VITE_MSG91_AUTH_KEY','VITE_CLOUDINARY_API_SECRET','VITE_VAPID_PRIVATE_KEY','VITE_MSG91_WIDGET_TOKEN']) assert.throws(() => validate({...good,[key]:'dummy-sensitive-value'}), e => e.message.includes(key) && !e.message.includes('dummy-sensitive-value')); });
+test('public VAPID key allowed', () => assert.equal(validate({...good,VITE_VAPID_PUBLIC_KEY:'public-key'}),good.VITE_API_URL));
+test('invalid URL value not leaked', () => assert.throws(() => validate({VITE_API_URL:'dummy-sensitive-value'}), e => !e.message.includes('dummy-sensitive-value')));
