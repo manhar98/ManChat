@@ -16,7 +16,7 @@ export default function NormalReactionControl({item,self,open,onToggle,onClose,o
   }
   return <div className="mc-normal-reactions" data-reaction-control>
     {groups.length>0&&<div className="mc-normal-reaction-summary" aria-label="Message reactions">{groups.map(({emoji,count})=><span key={emoji} className={emoji===mine?'mc-normal-my-reaction':''} title={emoji===mine?'Your reaction':undefined}>{emoji} {count}</span>)}</div>}
-    {allowed&&<button type="button" className="mc-normal-reaction-toggle" aria-label="React to message" aria-expanded={open} disabled={busy||disabled} onClick={()=>{setError('');onToggle();}}>☺ React</button>}
+    {allowed&&<button type="button" className="mc-normal-reaction-toggle" aria-label="React to message" aria-expanded={open} disabled={busy||disabled} onClick={()=>{setError('');onToggle();}}>☺</button>}
     {allowed&&open&&<div className="mc-normal-emoji-picker" role="group" aria-label="Choose reaction">{NORMAL_EMOJIS.map((emoji,i)=><button key={emoji} type="button" disabled={busy||disabled} aria-label={`${names[i]}${mine===emoji?' (remove reaction)':''}`} aria-pressed={mine===emoji} onClick={()=>choose(emoji)}>{emoji}</button>)}</div>}
     {error&&<p role="alert" className="mc-normal-error">{error}</p>}
   </div>;

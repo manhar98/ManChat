@@ -12,3 +12,37 @@
 .ng-media-preview{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px;overflow-wrap:anywhere;font-size:.85rem}
 .ng-media-preview span{flex:1;min-width:0}.ng-media-preview audio{max-width:100%;min-width:0}
 .ng-attach{display:flex;align-items:center;gap:4px;max-width:100%;font-size:.85rem}.ng-attach input{width:105px;max-width:100%;font:inherit}
+/* Scoped WhatsApp-inspired normal group layout; does not restyle encrypted chat. */
+.gc-room .ng-panel {--ng-text:var(--mc-text,#111b21);--ng-muted:var(--mc-muted,#52646e);--ng-panel:var(--mc-panel,#f0f2f5);--ng-bg:var(--mc-chat,#efeae2);--ng-in:var(--mc-incoming,#fff);--ng-out:var(--mc-outgoing,#d9fdd3);--ng-border:var(--mc-border,#dce1e4);--ng-surface:var(--mc-surface,#fff);--ng-accent:var(--mc-accent,#075e54);color:var(--ng-text);background:var(--ng-bg);min-height:0;min-width:0;overflow:hidden;flex:1 1 0;text-align:start;gap:0}
+.gc-room .ng-tabs {background:var(--mc-panel,#f0f2f5);padding:8px 12px}
+.gc-room .ng-tabs button {border-radius:999px;font-size:13px}
+.gc-room .ng-tabs button[aria-pressed=true] {background:#087e70;color:white;outline:none}
+.gc-room .ng-panel .ng-notice {align-self:center;text-align:center;padding:6px 10px;border-radius:6px;background:var(--ng-panel);color:var(--ng-muted);margin:6px 8px;font-size:12px;flex-shrink:0;opacity:1}
+.gc-room .ng-panel .ng-messages {display:flex;flex-direction:column;gap:8px;flex:1 1 0;min-height:0;min-width:0;padding:12px clamp(12px,3vw,36px);overflow:auto;overscroll-behavior:contain;background:var(--ng-bg);scrollbar-width:thin;text-align:start}
+.gc-room .ng-panel .ng-messages .gc-bubble {box-sizing:border-box;display:flex;flex-direction:column;gap:3px;flex-shrink:0;align-self:flex-start;width:fit-content;min-width:76px;max-width:min(78%,540px);margin:0;padding:7px 9px 5px;background:var(--ng-in);color:var(--ng-text);border:0;border-radius:0 9px 9px 9px;box-shadow:0 1px 2px #0002;text-align:start;overflow-wrap:anywhere;line-height:1.4}
+.gc-room .ng-panel .ng-messages .gc-bubble.gc-own {align-self:flex-end;background:var(--ng-out);border-radius:9px 0 9px 9px}
+.gc-room .ng-panel .gc-bubble>strong {color:var(--ng-accent);font-size:12px}
+.gc-room .ng-panel .gc-bubble>.gc-text {margin:0;white-space:pre-wrap;color:inherit;font-size:14px;line-height:1.45;text-align:start}
+.gc-room .ng-panel .gc-bubble>small {align-self:flex-end;font-size:10.5px;color:var(--ng-muted)}
+.gc-room .ng-panel .ng-reaction-summary {display:flex;gap:4px;flex-wrap:wrap}
+.gc-room .ng-panel .ng-reaction-summary span {border:1px solid var(--ng-border);background:var(--ng-surface);border-radius:99px;padding:2px 5px;font-size:11px}
+.gc-room .ng-panel .ng-tools {align-self:stretch;min-width:0;max-width:100%}
+.gc-room .ng-panel .ng-tools summary {display:block;list-style:none;text-align:end;cursor:pointer;color:var(--ng-muted);padding:0 4px;min-height:28px;font-size:18px;line-height:28px}
+.gc-room .ng-panel .ng-tools summary::-webkit-details-marker {display:none}
+.gc-room .ng-panel .ng-tools[open] {background:var(--ng-panel);border-radius:7px;padding:5px}
+.gc-room .ng-panel .ng-actions,.gc-room .ng-panel .ng-reactions {gap:4px;padding:3px 0}
+.gc-room .ng-panel :is(.ng-actions,.ng-reactions) button {border:1px solid var(--ng-border);background:var(--ng-surface);color:var(--ng-text);padding:5px 7px;border-radius:6px;min-height:30px}
+.gc-room .ng-panel .ng-reactions button {font-size:17px}
+.gc-room .ng-panel .ng-reply {background:var(--ng-panel);color:var(--ng-text);border-color:var(--ng-accent);border-radius:5px;margin:2px 0}
+.gc-room .ng-panel .gc-attachment {min-width:0;max-width:100%;overflow-wrap:anywhere}
+.gc-room .ng-panel .gc-attachment :is(img,video) {display:block;max-width:100%;max-height:320px;object-fit:contain;border-radius:7px}
+.gc-room .ng-panel .gc-attachment audio {width:260px;max-width:100%}
+.gc-room .ng-panel .ng-composer {background:var(--ng-panel);padding:8px 12px;margin:0;flex-shrink:0;min-width:0}
+.gc-room .ng-panel .ng-input {flex-wrap:nowrap;gap:6px;min-width:0}
+.gc-room .ng-panel .ng-input textarea {box-sizing:border-box;min-width:0;min-height:44px;max-height:120px;flex:1;width:auto;resize:vertical;background:var(--ng-surface);color:var(--ng-text);border:1px solid var(--ng-border);border-radius:20px;font-size:14px;padding:10px 14px}
+.gc-room .ng-panel .ng-input>button,.gc-room .ng-panel .ng-attach {display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;position:relative;flex:0 0 auto;min-width:42px;min-height:42px;border:0;border-radius:50px;padding:0 9px;background:var(--ng-surface);color:var(--ng-text);font-size:17px}
+.gc-room .ng-panel .ng-input .ng-send {background:#087e70;color:#fff;font-size:12px}
+.gc-room .ng-panel .ng-attach input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.gc-room .ng-panel .ng-attach:focus-within,.gc-room .ng-panel summary:focus-visible {outline:2px solid var(--ng-accent);outline-offset:2px}
+.gc-room .ng-panel .ng-attach:has(input:disabled) {opacity:.55}
+@media(max-width:600px){.gc-room .ng-panel .ng-messages{padding:10px;gap:7px}.gc-room .ng-panel .ng-messages .gc-bubble{max-width:88%}.gc-room .ng-panel .ng-composer{padding:7px}.gc-room .ng-panel .ng-input{gap:4px}.gc-room .ng-panel .ng-input textarea{font-size:16px;padding:8px 10px}.gc-room .ng-panel .ng-input>button,.gc-room .ng-panel .ng-attach{min-width:38px;min-height:40px;padding:0 7px}}

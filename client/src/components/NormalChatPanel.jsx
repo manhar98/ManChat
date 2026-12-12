@@ -27,6 +27,12 @@ export default function NormalChatPanel({ apiUrl, authToken, senderId, receiverI
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(null);
+  const chatPanel = useRef(null);
+  useEffect(() => {
+    if (mode !== "normal") return;
+    const history = chatPanel.current?.querySelector(".mc-normal-history");
+    if (history) history.scrollTop = history.scrollHeight;
+  }, [mode, receiverId, loading]);
   useEffect(() => () => { pending.current?.abort(); pending.current = null; setBusy(false); }, [authToken]);
   useEffect(() => {
     const instance = createVoiceRecorder({
@@ -68,7 +74,7 @@ export default function NormalChatPanel({ apiUrl, authToken, senderId, receiverI
       if (pending.current === controller) { pending.current = null; setBusy(false); }
     }
   }
-  return <section className="mc-normal-chat">
+  return <section className="mc-normal-chat" data-mode={mode} ref={chatPanel}>
     <div className="mc-normal-mode" role="group" aria-label="Chat mode">
       <button type="button" disabled={busy || recording} aria-pressed={mode === "normal"} onClick={() => {setMode("normal");setError("");}}>Normal chat</button>
       <button type="button" disabled={busy || recording} aria-pressed={mode === "encrypted"} onClick={() => {setMode("encrypted");setText("");setFile(null);setVoice(null);onClearReply?.();setError("");}}>Encrypted chat</button>
@@ -90,7 +96,7 @@ export default function NormalChatPanel({ apiUrl, authToken, senderId, receiverI
         </label>
         <input aria-label="Normal message" placeholder={allowed ? (file ? "Add a caption (optional)..." : "Type a message...") : "Messaging unavailable"} value={text} maxLength={5000} disabled={!allowed || busy || loading || recording || !!voice} onChange={e=>setText(e.target.value)}/>
         <button type="button" aria-label="Record voice message" title="Record voice message" disabled={!allowed || busy || loading || recording || !!file || !!voice || !!replyTo || !!text.trim()} onClick={startVoice}>🎙️</button>
-        <button type="submit" disabled={!allowed || busy || loading || recording || (!voice && !file && !text.trim())}>{busy ? (file || voice ? "Uploading…" : "Sending…") : "Send"}</button>
+        <button type="submit" aria-label="Send message" className="mc-normal-send" disabled={!allowed || busy || loading || recording || (!voice && !file && !text.trim())}>{busy ? (file || voice ? "Uploading…" : "Sending…") : <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>}</button>
       </form>
       {error && <p role="alert" className="mc-normal-error">{error}</p>}
     </>}

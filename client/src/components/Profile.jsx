@@ -2065,18 +2065,22 @@ const Profile = ({ user, onLogout, notificationControl }) => {
               {({selectReply,actionsDisabled}) => <>
               {messagesLoading && <p>Loading messages…</p>}
               {chatError && <p role="alert">{chatError}</p>}
-              <section className="messages-container">
+              <section className="mc-normal-history" aria-label="Message history" onScroll={event => { const el = event.currentTarget; keepChatAtBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
                 {messages.filter(item => {
                   const peer = getId(selectedUser._id), from = getId(item.sender), to = getId(item.receiver);
                   return (from === currentUserId && to === peer) || (to === currentUserId && from === peer);
-                }).map(item => <div key={item._id} className={`message-row ${isOwnMessage(item) ? "own" : "received"}`} style={{display:"flex",justifyContent:isOwnMessage(item)?"flex-end":"flex-start"}}>
-                  <div className="message-bubble mc-normal-bubble">
-                    <strong>{isOwnMessage(item) ? "You" : selectedUser.name}</strong>
-                    {!item.isDeletedForEveryone && item.isForwarded && <small>Forwarded</small>}
+                }).map(item => <div key={item._id} className={`mc-normal-row ${isOwnMessage(item) ? "mc-own" : "mc-received"}`}>
+                  <div className="mc-normal-bubble">
+                    {!item.isDeletedForEveryone && item.isForwarded && <small className="mc-normal-forwarded">↪ Forwarded</small>}
                     {!item.isDeletedForEveryone && item.replyTo && typeof item.replyTo === "object" && <blockquote className="mc-normal-reply">{item.replyTo.isDeletedForEveryone ? "This message was deleted" : String(item.replyTo.text || "Message").slice(0,160)}</blockquote>}
-                    <p>{item.isDeletedForEveryone ? "This message was deleted" : item.text}</p>
+                    {(item.isDeletedForEveryone || item.text) && <p className="mc-normal-text">{item.isDeletedForEveryone ? "This message was deleted" : item.text}</p>}
                     {!item.isDeletedForEveryone && item.attachment && <MediaMessage item={item} authToken={token()} searchWord="" />}
-                    <small>{item.createdAt ? new Date(item.createdAt).toLocaleString() : ""}{isOwnMessage(item) && !item.isDeletedForEveryone ? ` · ${item.status || "sent"}` : ""}{item.isEdited && !item.isDeletedForEveryone ? " · Edited" : ""}</small>
+                    <div className="mc-normal-meta">
+                      {item.isEdited && !item.isDeletedForEveryone && <span>Edited</span>}
+                      {item.createdAt && <time dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString()}>{new Date(item.createdAt).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"})}</time>}
+                      {isOwnMessage(item) && !item.isDeletedForEveryone && <span className={`mc-normal-ticks ${item.status === "seen" ? "mc-seen" : ""}`} aria-label={item.status || "sent"} title={item.status || "sent"}>{["delivered","seen"].includes(item.status) ? "✓✓" : "✓"}</span>}
+                    </div>
+                    <div className="mc-normal-tools">
                     {!item.isDeletedForEveryone && <NormalReactionControl key={`${currentUserId}:${getId(selectedUser._id)}:${getId(item._id)}`} item={item} self={currentUserId} open={openReactionId===getId(item._id)} onToggle={()=>setOpenReactionId(prev=>prev===getId(item._id)?"":getId(item._id))} onClose={()=>setOpenReactionId(prev=>prev===getId(item._id)?"":prev)} allowed={blockReady&&!selectedBlocked} disabled={actionsDisabled||messagesLoading} onReact={(emoji,signal)=>reactNormalMessage(item,emoji,signal)}/>}
                     {!messagesLoading && <NormalMessageActions item={item} apiUrl={API_URL} authToken={token()} senderId={currentUserId} peerId={getId(selectedUser._id)} allowed={blockReady && !selectedBlocked} disabled={actionsDisabled} canEdit={canEditMessage(item,currentUserId,editClock)} contacts={users.filter(u=>getId(u._id)!==currentUserId && !blockedIds.has(getId(u._id)))} onReply={selectReply} onResult={({action,messageId,item:result,token:sentToken})=>{
                       if(token()!==sentToken || activeChatIdRef.current!==getId(selectedUser._id))return;
@@ -2086,6 +2090,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
                         fetchRecentChats();
                       }else handleMessageDeleted({messageId,deleteType:action});
                     }}/>}
+                    </div>
                   </div>
                 </div>)}
                 <div ref={messagesEndRef}/>

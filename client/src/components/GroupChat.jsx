@@ -273,13 +273,15 @@ function GroupRoom({groupId,userId,socket,onUnavailable,onGroupChanged,onGroupVo
           {available && m.attachment && <Attachment groupId={groupId} message={m}/>}
           <div className="gc-text">{m.isDeletedForEveryone?"This message was deleted":m.text}</div>
           <small>{time(m.createdAt)}{m.isEdited&&!m.isDeletedForEveryone?" · Edited":""}</small>
+          {available && (m.reactions||[]).length>0 && <div className="ng-reaction-summary" aria-label="Message reactions">{EMOJIS.map(emoji=>{const count=(m.reactions||[]).filter(r=>r.emoji===emoji).length;return count ? <span key={emoji}>{emoji} {count}</span> : null;})}</div>}
+          <details className="ng-tools"><summary aria-label="Group message actions">⋯</summary>
           {available&&<div className="ng-reactions">{EMOJIS.map(emoji=>{const count=(m.reactions||[]).filter(r=>r.emoji===emoji).length;const mineReacted=(m.reactions||[]).some(r=>r.emoji===emoji&&id(r.user)===userId);return <button key={emoji} type="button" aria-label={`React ${emoji}`} aria-pressed={mineReacted} disabled={locked} onClick={()=>write("reaction",{messageId:id(m),emoji})}>{emoji}{count?` ${count}`:""}</button>;})}</div>}
           <div className="ng-actions">
             {available&&canSend&&<button type="button" disabled={locked||!!file||!!voice} onClick={()=>{setEdit(null);setReply(m);}}>Reply</button>}
             {available&&own&&m.messageType==="text"&&age>=0&&age<=900000&&<button type="button" disabled={locked||!!file||!!voice} onClick={()=>{setReply(null);setEdit(m);setDraft(m.text||"");}}>Edit</button>}
             <button type="button" disabled={locked} onClick={()=>{if(window.confirm("Hide this message only for you?"))write("delete-for-me",{messageId:id(m)});}}>Delete for me</button>
             {available&&own&&age>=0&&age<=86400000&&<button type="button" disabled={locked} onClick={()=>{if(window.confirm("Delete this message for everyone?"))write("delete-for-everyone",{messageId:id(m)});}}>Delete for everyone</button>}
-          </div>
+          </div></details>
         </article>;})}<div ref={end}/>
       </div>
       {actionError&&<p role="alert" className="gc-error">{actionError}</p>}
@@ -289,7 +291,7 @@ function GroupRoom({groupId,userId,socket,onUnavailable,onGroupChanged,onGroupVo
         {file&&<div className="ng-media-preview"><span>{file.name} · {(file.size/1024).toFixed(0)} KB</span><button type="button" disabled={locked} onClick={()=>setFile(null)}>Remove</button></div>}
         {recording&&<div className="ng-media-preview" role="status"><span>{phase==="requesting"?"Waiting for microphone…":phase==="stopping"?"Finishing recording…":"● Recording (max 2 minutes)"}</span><button type="button" disabled={phase!=="recording"} onClick={()=>recorder.current?.stop()}>Stop</button><button type="button" onClick={()=>recorder.current?.cancel()}>Cancel</button></div>}
         {voice&&<div className="ng-media-preview"><GroupVoicePreview file={voice}/><button type="button" disabled={locked} onClick={()=>setVoice(null)}>Discard voice</button></div>}
-        <div className="ng-input"><label className="ng-attach">📎 <input type="file" aria-label="Attach group file" accept={MEDIA_ACCEPT} disabled={locked||!canSend||!!reply||!!edit||!!voice} onChange={chooseFile}/></label><textarea aria-label="Group message" placeholder={file?"Add a caption (optional)…":"Type a group message…"} maxLength={5000} rows={2} value={draft} disabled={locked||!!voice} onChange={e=>setDraft(e.target.value)}/><button type="button" aria-label="Record group voice message" disabled={locked||!canSend||!!reply||!!edit||!!file||!!voice||!!draft.trim()} onClick={startVoice}>🎙️</button><button type="submit" className="gc-primary" disabled={locked||(!draft.trim()&&!file&&!voice)}>{sending?"Working…":edit?"Save edit":"Send"}</button></div>
+        <div className="ng-input"><label className="ng-attach">📎 <input type="file" aria-label="Attach group file" accept={MEDIA_ACCEPT} disabled={locked||!canSend||!!reply||!!edit||!!voice} onChange={chooseFile}/></label><textarea aria-label="Group message" placeholder={file?"Add a caption (optional)…":"Type a group message…"} maxLength={5000} rows={2} value={draft} disabled={locked||!!voice} onChange={e=>setDraft(e.target.value)}/><button type="button" aria-label="Record group voice message" disabled={locked||!canSend||!!reply||!!edit||!!file||!!voice||!!draft.trim()} onClick={startVoice}>🎙️</button><button type="submit" className="gc-primary ng-send" aria-label={edit?"Save edit":"Send group message"} disabled={locked||(!draft.trim()&&!file&&!voice)}>{sending?"Working…":edit?"Save edit":<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>}</button></div>
       </form>}
     </div>}
 
