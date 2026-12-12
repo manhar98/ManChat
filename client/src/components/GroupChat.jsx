@@ -189,17 +189,19 @@ function GroupRoom({groupId,userId,socket,onUnavailable,onGroupChanged,onGroupVo
   const [file,setFile]=useState(null);
   const [voice,setVoice]=useState(null);
   const [phase,setPhase]=useState("idle");
+  const [now,setNow]=useState(()=>Date.now());
   const recorder=useRef(null);
   const uploadAbort=useRef(null);
   const recording=phase!=="idle";
   const sessionToken=token();
+  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(t);},[]);
   useEffect(()=>{
     if(!canSend||chatMode!=="normal")return;
     const instance=createVoiceRecorder({secure:window.isSecureContext,mediaDevices:navigator.mediaDevices,Recorder:window.MediaRecorder,onState:setPhase,onFile:setVoice,onError:setActionError});
     recorder.current=instance;
     return()=>{instance.cancel(false);recorder.current=null;uploadAbort.current?.abort();};
   },[canSend,chatMode,sessionToken]);
-  useEffect(()=>{if(!canSend||chatMode!=="normal"){setFile(null);setVoice(null);setPhase("idle");}},[canSend,chatMode]);
+  useEffect(()=>{if(!canSend||chatMode!=="normal"){const t=setTimeout(()=>{setFile(null);setVoice(null);setPhase("idle");},0);return()=>clearTimeout(t);}},[canSend,chatMode]);
   const locked=busy||sending||recording;
   function clearDraft(){setDraft("");setReply(null);setEdit(null);setFile(null);setVoice(null);}
   function chooseFile(e){const chosen=e.target.files?.[0];e.target.value="";if(!chosen||!canSend||locked||reply||edit||voice)return;try{validateNormalFile(chosen);setFile(chosen);setActionError("");}catch(err){setFile(null);setActionError(err.message);}}
@@ -267,7 +269,7 @@ function GroupRoom({groupId,userId,socket,onUnavailable,onGroupChanged,onGroupVo
       <p className="ng-notice">Normal group chat — not end-to-end encrypted. Encrypted history stays separate.</p>
       <div className="gc-messages ng-messages" ref={scroll} onScroll={()=>{const el=scroll.current;if(el)stick.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}}>
         {more && <button type="button" disabled={locked} onClick={()=>{stick.current=false;setPages(p=>Math.min(p+1,1000));}}>Load older messages</button>}
-        {messages.map(m=>{const own=id(m.sender)===userId;const age=Date.now()-Date.parse(m.createdAt);const available=!m.isDeletedForEveryone&&m.messageType!=="system";const parent=messages.find(x=>id(x)===id(m.replyTo)&&!x.isDeletedForEveryone);return <article key={id(m)} className={`gc-bubble ${own?"gc-own":""}`}>
+        {messages.map(m=>{const own=id(m.sender)===userId;const age=now-Date.parse(m.createdAt);const available=!m.isDeletedForEveryone&&m.messageType!=="system";const parent=messages.find(x=>id(x)===id(m.replyTo)&&!x.isDeletedForEveryone);return <article key={id(m)} className={`gc-bubble ${own?"gc-own":""}`}>
           <strong>{m.sender?.name||"Member"}</strong>
           {available&&m.replyTo&&<blockquote className="ng-reply">{parent?`${parent.sender?.name||"Member"}: ${parent.text||"Attachment"}`:"Reply to a message"}</blockquote>}
           {available && m.attachment && <Attachment groupId={groupId} message={m}/>}
