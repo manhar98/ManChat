@@ -183,7 +183,12 @@ const sendMediaMessage = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Media upload failed");
+    console.error("MEDIA UPLOAD FAILED", {
+  errorType: error?.name || "UnknownError",
+  providerStatus: Number(
+    error?.http_code || error?.statusCode || 0
+  ),
+});
 
     // ======================================
     // REMOVE FAILED CLOUDINARY UPLOAD
