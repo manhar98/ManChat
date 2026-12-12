@@ -248,7 +248,7 @@ async function validateReply(group,userId,replyTo){
   return id;
 }
 async function publishMessage(req,message){
-  queueGroupNotification(message);
+  try { Promise.resolve(queueGroupNotification(message)).catch(() => console.error("Group notification queue failed")); } catch (error) { console.error("Group notification queue failed"); }
   let data=visibleMessage(message);
   try{
     await message.populate('sender','_id name');data=visibleMessage(message);
@@ -280,21 +280,24 @@ const getGroupMessages=wrap(async(req,res)=>{
 });
 const sendGroupMedia=wrap(async(req,res)=>{
   const groupId=groupIdOf(req),userId=oid(req.user._id);
-  const {text='',isVoiceMessage='false',replyTo:requestedReply}=req.body||{};
+  const {text='',mode}=req.body||{};
+  const expectedKind=req.normalGroupMediaKind;
+  if(!['image','video','document','audio'].includes(expectedKind)||mode!==(expectedKind==='audio'?'normal-voice':'normal')) fail(400,'Invalid normal group media request');
   if(typeof text!=='string'||text.trim().length>5000) fail(400,'Invalid caption');
   if(!req.file?.buffer?.length) fail(400,'Please select a file');
   if(req.file.size>10*1024*1024) fail(413,'Maximum file size is 10 MB');
-  const isVoice=isVoiceMessage===true||isVoiceMessage==='true';
+  const isVoice=expectedKind==='audio';
+  if(isVoice&&text!=='') fail(400,'Voice messages do not support captions');
   const filter=permissionFilter(groupId,userId,'onlyAdminsCanSend');
   await requireGroup(filter);
   let uploaded,saved=false;
   try{
     uploaded=await uploadGroupAsset(req.file);
     const {messageType,attachment,duration=0}=uploaded;
-    if(!['image','video','audio','document'].includes(messageType)) fail(400,'Unsupported attachment');
+    if(messageType!==expectedKind) fail(400,'Unexpected attachment type');
     if(isVoice&&messageType!=='audio') fail(400,'Voice message must be an audio file');
-    const group=await requireGroup(filter);
-    const replyTo=await validateReply(group,userId,requestedReply);
+    await requireGroup(filter);
+    const replyTo=null;
     if(!await Group.exists(filter)) fail(403,'Group messaging permission denied');
     const labels={image:'📷 Photo',video:'🎥 Video',audio:'🎵 Audio',document:'📄 Document'};
     const message=await GroupMessage.create({group:groupId,sender:userId,text:isVoice?'🎙️ Voice message':text.trim()||labels[messageType],messageType,attachment,isVoiceMessage:isVoice,duration:Number.isFinite(duration)&&duration>0?duration:0,replyTo});

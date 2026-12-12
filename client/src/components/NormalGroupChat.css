@@ -1,0 +1,14 @@
+.ng-tabs,.ng-actions,.ng-reactions,.ng-input{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ng-tabs{padding:8px;flex-shrink:0}
+.ng-tabs button[aria-pressed=true],.ng-reactions button[aria-pressed=true]{outline:2px solid #0d9488;outline-offset:-2px}
+.ng-panel{display:flex;flex-direction:column;flex:1;min-height:0;overflow:auto;gap:6px}
+.ng-notice{font-size:.8rem;margin:4px 8px;opacity:.85}
+.ng-messages{flex:1;min-height:120px;overflow:auto}
+.ng-actions button,.ng-reactions button{font-size:.75rem;padding:4px 6px;max-width:100%}
+.ng-reply{border-inline-start:3px solid #0d9488;padding:6px 8px;margin:4px 0;overflow-wrap:anywhere;font-size:.85rem}
+.ng-composer{padding:8px;flex-shrink:0}
+.ng-input textarea{flex:1;min-width:0;resize:vertical;max-height:120px;color:inherit;background:transparent;border:1px solid #879b9a;border-radius:8px;padding:8px;font:inherit}
+.ng-input button{flex-shrink:0}
+.ng-media-preview{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px;overflow-wrap:anywhere;font-size:.85rem}
+.ng-media-preview span{flex:1;min-width:0}.ng-media-preview audio{max-width:100%;min-width:0}
+.ng-attach{display:flex;align-items:center;gap:4px;max-width:100%;font-size:.85rem}.ng-attach input{width:105px;max-width:100%;font:inherit}

@@ -64,6 +64,7 @@ const sendMessage = async (req, res) => {
 
       replyMessage = await Message.findOne({
         _id: replyTo,
+        ...(req.body.mode === "normal" ? { attachment: null, $and: [{ $or: [{ messageType: "text" }, { messageType: { $exists: false } }] }] } : {}),
         deletedFor: { $ne: senderId },
         isDeletedForEveryone: { $ne: true },
         $or: [

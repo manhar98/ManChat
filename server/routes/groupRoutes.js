@@ -9,6 +9,18 @@ const {
 const protect = require("../middleware/authMiddleware");
 
 const mediaUpload = require("../middleware/mediaUpload");
+const { limiter } = require("../middleware/apiSecurity");
+const { createNormalGroupGuard } = require("../middleware/normalGroupGuard");
+const Group = require("../models/Group");
+const { createGroupMediaAccess, createGroupMediaGuard } = require("../middleware/normalGroupMediaGuard");
+const normalGroupMediaLimit = limiter({limit:10,windowMs:60000,key:req=>String(req.user._id)});
+const groupMediaAccess = createGroupMediaAccess(Group);
+const groupMediaGuard = createGroupMediaGuard(false);
+const groupVoiceGuard = createGroupMediaGuard(true);
+const normalGroupLimit = limiter({limit:60,windowMs:60000,key:req=>String(req.user._id)});
+const normalGroupSendGuard = createNormalGroupGuard("send");
+const normalGroupEditGuard = createNormalGroupGuard("edit");
+const normalGroupReactionGuard = createNormalGroupGuard("reaction");
 
 const {
   createGroup,
@@ -22,6 +34,10 @@ const {
   uploadGroupPhoto,
   getGroupPhoto,
   deleteGroupPhoto,
+  sendGroupMessage,
+  sendGroupMedia,
+  editGroupMessage,
+  reactToGroupMessage,
   getGroupMessages,
   getGroupMedia,
   deleteGroupMessageForMe,
@@ -81,11 +97,20 @@ router.get("/:groupId/photo", protect, getGroupPhoto);
 // DELETE GROUP PHOTO
 router.delete("/:groupId/photo", protect, deleteGroupPhoto);
 
+// Explicit normal (non-E2EE) group writes; existing controllers enforce membership.
+router.post("/:groupId/normal/messages", protect, normalGroupLimit, normalGroupSendGuard, sendGroupMessage);
+router.patch("/:groupId/normal/messages/:messageId/edit", protect, normalGroupLimit, normalGroupEditGuard, editGroupMessage);
+router.patch("/:groupId/normal/messages/:messageId/reaction", protect, normalGroupLimit, normalGroupReactionGuard, reactToGroupMessage);
+
 // LEGACY GROUP MESSAGE SENDING - BLOCKED
 router.post("/:groupId/messages", protect, rejectLegacyWrite);
 
 // GET LEGACY GROUP MESSAGE HISTORY
 router.get("/:groupId/messages", protect, getGroupMessages);
+
+// Explicit normal uploads; check permissions before buffering and recheck in controller.
+router.post("/:groupId/normal/send-media", protect, normalGroupMediaLimit, groupMediaAccess, mediaUpload, groupMediaGuard, sendGroupMedia);
+router.post("/:groupId/normal/send-voice", protect, normalGroupMediaLimit, groupMediaAccess, mediaUpload, groupVoiceGuard, sendGroupMedia);
 
 // LEGACY GROUP MEDIA SENDING - BLOCKED
 router.post("/:groupId/send-media", protect, rejectLegacyWrite);

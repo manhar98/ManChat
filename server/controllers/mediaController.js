@@ -4,6 +4,7 @@ const Message = require("../models/Message");
 const User = require("../models/User");
 const cloudinary = require("../config/cloudinary");
 const uploadMedia = require("../utils/uploadMedia");
+const { isEitherBlocked } = require("../middleware/checkBlocked");
 
 // ======================================
 // SEND MEDIA AND VOICE MESSAGE
@@ -17,15 +18,12 @@ const sendMediaMessage = async (req, res) => {
     const {
       receiverId,
       text = "",
-      isVoiceMessage = "false",
     } = req.body;
 
     const senderId = req.user._id;
 
     // Check Voice Message
-    const isVoice =
-      isVoiceMessage === true ||
-      isVoiceMessage === "true";
+    const isVoice = req.body.mode === "normal-voice";
 
     // Validate Receiver ID
     if (
@@ -67,6 +65,14 @@ const sendMediaMessage = async (req, res) => {
       });
     }
 
+    // Recheck contact access before and after Cloudinary upload.
+    const contactAvailable = async () => Boolean(await User.exists({
+      _id: receiverId, isBlocked: { $ne: true }, isPhoneVerified: true,
+    })) && !await isEitherBlocked(senderId, receiverId);
+    if (!(["normal", "normal-voice"].includes(req.body.mode)) || (isVoice && text !== "") || !await contactAvailable()) {
+      return res.status(403).json({ success: false, message: "Contact or media mode unavailable" });
+    }
+
     // Check Receiver
     const receiver = await User.findById(
       receiverId
@@ -91,10 +97,10 @@ const sendMediaMessage = async (req, res) => {
       duration = 0,
     } = uploaded;
 
-    // Validate Voice Message
-    if (isVoice && messageType !== "audio") {
+    // Voice and ordinary media remain separate explicit modes.
+    if (isVoice ? messageType !== "audio" : !["image", "video", "document"].includes(messageType)) {
       const error = new Error(
-        "Voice message must be an audio file"
+        "Unsupported media type"
       );
 
       error.statusCode = 400;
@@ -120,6 +126,11 @@ const sendMediaMessage = async (req, res) => {
     // SAVE MESSAGE IN MONGODB
     // ======================================
 
+    if (!await contactAvailable()) {
+      const error = new Error("Contact unavailable for messaging");
+      error.statusCode = 403;
+      throw error;
+    }
     const newMessage = await Message.create({
       sender: senderId,
 
@@ -147,22 +158,18 @@ const sendMediaMessage = async (req, res) => {
 
       status: "sent",
     });
-    queuePersonalNotification(newMessage);
-
+    // Once committed, never delete the attachment due to a notification error.
     saved = true;
+    try { Promise.resolve(queuePersonalNotification(newMessage)).catch(() => console.error("Media notification failed")); } catch { console.error("Media notification failed"); }
 
     // ======================================
     // REAL-TIME SOCKET.IO MESSAGE
     // ======================================
 
-    const io = req.app.get("io");
-
-    if (io) {
-      io.to(receiver._id.toString()).emit(
-        "new_message",
-        newMessage
-      );
-    }
+    try {
+      const io = req.app.get("io");
+      if (io) io.to(receiver._id.toString()).emit("new_message", newMessage);
+    } catch { console.error("Media realtime notification failed"); }
 
     // Success Response
     return res.status(201).json({
@@ -176,13 +183,13 @@ const sendMediaMessage = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Media Upload Error:", error);
+    console.error("Media upload failed");
 
     // ======================================
     // REMOVE FAILED CLOUDINARY UPLOAD
     // ======================================
 
-    if (uploaded && !saved) {
+    if (uploaded?.attachment?.publicId && !saved) {
       try {
         await cloudinary.uploader.destroy(
           uploaded.attachment.publicId,
@@ -195,22 +202,18 @@ const sendMediaMessage = async (req, res) => {
         );
 
       } catch (cleanupError) {
-        console.error(
-          "Media Cleanup Error:",
-          cleanupError.message
-        );
+        console.error("Media cleanup failed");
       }
     }
 
     return res.status(
-      error.statusCode === 400 ? 400 : 500
+      [400, 403].includes(error.statusCode) ? error.statusCode : 500
     ).json({
       success: false,
 
       message:
-        error.statusCode === 400
-          ? error.message
-          : "Failed to send media",
+        error.statusCode === 403 ? "Contact unavailable for messaging"
+          : error.statusCode === 400 ? "Invalid or unsupported media" : "Failed to send media",
     });
   }
 };

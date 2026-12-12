@@ -1,0 +1,45 @@
+.mc-normal-chat { display:flex; flex:1 1 auto; flex-direction:column; min-height:0; min-width:0; overflow:auto; }
+.mc-normal-mode { display:flex; gap:8px; padding:8px 12px; flex-wrap:wrap; }
+.mc-normal-mode button,.mc-normal-composer button { border:1px solid #008577; border-radius:8px; padding:8px 14px; background:#087e70; color:#fff; cursor:pointer; }
+.mc-normal-mode button[aria-pressed="false"] { background:transparent; color:inherit; }
+.mc-normal-mode button:disabled,.mc-normal-composer button:disabled { opacity:.55; cursor:not-allowed; }
+.mc-normal-notice { padding:6px 12px; margin:0; font-size:12px; color:inherit; }
+.mc-normal-chat > .messages-container { flex:1 1 0; min-height:100px; overflow-y:auto; }
+.mc-normal-composer { display:flex; gap:8px; padding:10px 12px; flex-shrink:0; }
+.mc-normal-composer input { min-width:0; flex:1; border:1px solid #a3b3af; padding:10px; border-radius:12px; background:transparent; color:inherit; }
+.mc-normal-error { padding:0 12px 8px; margin:0; color:inherit; }
+.mc-normal-chat .mc-normal-bubble { overflow-wrap:anywhere; white-space:pre-wrap; }
+
+.mc-normal-selected { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; font-size:13px; overflow-wrap:anywhere; }
+.mc-normal-selected span { min-width:0; }
+.mc-normal-selected button { flex-shrink:0; cursor:pointer; }
+.mc-normal-composer .mc-normal-attach { position:relative; display:flex; align-items:center; justify-content:center; flex:0 0 40px; border:1px solid #008577; border-radius:8px; cursor:pointer; }
+.mc-normal-composer .mc-normal-attach input { position:absolute; inset:0; width:100%; height:100%; opacity:0; padding:0; cursor:pointer; }
+.mc-normal-attach:focus-within { outline:2px solid #008577; outline-offset:2px; }
+.mc-normal-attach:has(input:disabled) { opacity:.55; }
+
+.mc-normal-voice { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 12px; font-size:13px; }
+.mc-normal-voice audio { max-width:100%; min-width:0; }
+.mc-normal-voice button { border:1px solid #008577; border-radius:8px; padding:8px 12px; color:inherit; background:transparent; cursor:pointer; }
+.mc-normal-voice button:disabled { opacity:.55; }
+@media(max-width:480px) { .mc-normal-composer { gap:5px; padding:8px; } .mc-normal-composer button { padding:8px; } }
+
+.mc-normal-reply { border-left:3px solid #008577; padding:6px 10px; margin:4px 0; font-size:12px; overflow-wrap:anywhere; }
+.mc-normal-actions { margin-top:4px; }
+.mc-normal-action-menu { display:flex; flex-wrap:wrap; gap:5px; padding:5px 0; }
+.mc-normal-actions button { background:transparent; border:1px solid currentColor; color:inherit; border-radius:6px; padding:4px 8px; cursor:pointer; font:inherit; font-size:12px; }
+.mc-normal-actions button:disabled { opacity:.55; cursor:not-allowed; }
+.mc-normal-action-menu form { display:flex; flex-wrap:wrap; gap:5px; width:100%; }
+.mc-normal-action-menu textarea,.mc-normal-action-menu select { width:100%; min-width:0; max-width:100%; background:transparent; color:inherit; border:1px solid currentColor; border-radius:6px; padding:5px; }
+.mc-normal-action-menu option { color:#111; background:#fff; }
+
+.mc-normal-reactions { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin-top:5px; }
+.mc-normal-reaction-summary,.mc-normal-emoji-picker { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.mc-normal-reaction-summary span { border:1px solid currentColor; border-radius:999px; padding:2px 6px; font-size:12px; }
+.mc-normal-reaction-summary .mc-normal-my-reaction { border:2px solid #008577; }
+.mc-normal-reactions button { background:transparent; color:inherit; border:1px solid currentColor; border-radius:8px; cursor:pointer; padding:5px 8px; }
+.mc-normal-reactions button:disabled { opacity:.55; cursor:not-allowed; }
+.mc-normal-reaction-toggle { font-size:12px; }
+.mc-normal-emoji-picker button { font-size:20px; min-width:38px; min-height:40px; }
+.mc-normal-emoji-picker button[aria-pressed="true"] { outline:2px solid #008577; outline-offset:-2px; }
+.mc-normal-reactions button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }

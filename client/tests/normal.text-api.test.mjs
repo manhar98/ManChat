@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sendNormalText} from '../src/utils/normalTextApi.mjs';
+const a='a'.repeat(24),b='b'.repeat(24), item={_id:'c'.repeat(24),sender:a,receiver:b,text:'hi'};
+const args={apiUrl:'https://api.example.invalid/',authToken:'test-token',senderId:a,receiverId:b,text:' hi '};
+const response=(data=item,status=201)=>({ok:status===201,status,json:async()=>({success:true,data})});
+test('explicit normal route, no sender override, no redirect',async()=>{const r=await sendNormalText({...args,fetcher:async(url,o)=>{assert.equal(url,'https://api.example.invalid/api/messages/normal/send');assert.deepEqual(JSON.parse(o.body),{mode:'normal',receiverId:b,text:'hi'});assert.equal(o.redirect,'error');assert.equal(o.credentials,'omit');assert.equal(o.headers.Authorization,'Bearer test-token');return response();}});assert.deepEqual(r,item);});
+test('invalid input rejected before network',async()=>{for(const extra of [{text:' '},{receiverId:a},{authToken:''},{text:'x'.repeat(5001)}])await assert.rejects(sendNormalText({...args,...extra,fetcher:()=>assert.fail('network')}));});
+test('foreign response rejected',async()=>{await assert.rejects(sendNormalText({...args,fetcher:async()=>response({...item,receiver:a})}),/not confirmed/);});
+test('403 and 429 are handled without retry',async()=>{for(const status of [403,429]){let n=0;await assert.rejects(sendNormalText({...args,fetcher:async()=>{n++;return response(item,status)}}));assert.equal(n,1);}});
+test('network error never retries',async()=>{let n=0;await assert.rejects(sendNormalText({...args,fetcher:async()=>{n++;throw Error('network')}}));assert.equal(n,1);});

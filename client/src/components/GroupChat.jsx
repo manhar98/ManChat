@@ -1,3 +1,8 @@
+import { groupMediaRequest, validateGroupMediaResponse } from "../utils/normalGroupMediaApi.mjs";
+import { MEDIA_ACCEPT, validateNormalFile } from "../utils/normalMediaApi.mjs";
+import { createVoiceRecorder } from "../utils/normalVoiceRecorder.mjs";
+import { groupActionRequest, EMOJIS } from "../utils/normalGroupApi.mjs";
+import "./NormalGroupChat.css";
 import ActualEncryptedGroup from "./ActualEncryptedGroup.jsx";
 import GroupCallHistory from "./GroupCallHistory.jsx";
 import GroupVideoHistory from "./GroupVideoHistory.jsx";
@@ -13,7 +18,7 @@ const events = ["group_created", "group_members_updated", "group_removed", "grou
 async function request(path, {method="GET", body, signal}={}) {
   const headers = {Authorization:`Bearer ${token() || ""}`};
   if(body !== undefined && !(body instanceof FormData)) headers["Content-Type"]="application/json";
-  const response=await fetch(`${API}${path}`, {method,headers,signal,body:body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)});
+  const response=await fetch(`${API}${path}`, {method,headers,signal,credentials:"omit",cache:"no-store",redirect:"error",body:body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)});
   const data=await response.json().catch(()=>({}));
   if(!response.ok || data.success===false) throw Object.assign(new Error(data.message || `Request failed (${response.status})`),{status:response.status});
   return data;
@@ -29,6 +34,11 @@ function usePrivateBlob(path){
     return()=>{active=false;controller.abort();if(url)URL.revokeObjectURL(url);};
   },[path]);
   return asset?.path===path?asset:null;
+}
+function GroupVoicePreview({file}) {
+  const audio=useRef(null);
+  useEffect(()=>{const el=audio.current,url=URL.createObjectURL(file);if(el)el.src=url;return()=>{if(el){el.pause();el.removeAttribute("src");}URL.revokeObjectURL(url);};},[file]);
+  return <audio ref={audio} controls preload="metadata" aria-label="Group voice preview"/>;
 }
 function Avatar({group}){
   const path=group?.groupPhoto?`/api/groups/${id(group)}/photo?preview=1&version=${encodeURIComponent(group.groupPhoto)}`:null;
@@ -168,6 +178,61 @@ function GroupRoom({groupId,userId,socket,onUnavailable,onGroupChanged,onGroupVo
   useEffect(()=>{if(stick.current)end.current?.scrollIntoView({block:"end"});},[messages]);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const mine=group?.members?.find(m=>id(m.user)===userId);
+  const [chatMode,setChatMode]=useState("normal");
+  const [draft,setDraft]=useState("");
+  const [reply,setReply]=useState(null);
+  const [edit,setEdit]=useState(null);
+  const [actionError,setActionError]=useState("");
+  const [sending,setSending]=useState(false);
+  const writePending=useRef(false);
+  const canSend=Boolean(mine&&(mine.role==="admin"||group.settings?.onlyAdminsCanSend===false));
+  const [file,setFile]=useState(null);
+  const [voice,setVoice]=useState(null);
+  const [phase,setPhase]=useState("idle");
+  const recorder=useRef(null);
+  const uploadAbort=useRef(null);
+  const recording=phase!=="idle";
+  const sessionToken=token();
+  useEffect(()=>{
+    if(!canSend||chatMode!=="normal")return;
+    const instance=createVoiceRecorder({secure:window.isSecureContext,mediaDevices:navigator.mediaDevices,Recorder:window.MediaRecorder,onState:setPhase,onFile:setVoice,onError:setActionError});
+    recorder.current=instance;
+    return()=>{instance.cancel(false);recorder.current=null;uploadAbort.current?.abort();};
+  },[canSend,chatMode,sessionToken]);
+  useEffect(()=>{if(!canSend||chatMode!=="normal"){setFile(null);setVoice(null);setPhase("idle");}},[canSend,chatMode]);
+  const locked=busy||sending||recording;
+  function clearDraft(){setDraft("");setReply(null);setEdit(null);setFile(null);setVoice(null);}
+  function chooseFile(e){const chosen=e.target.files?.[0];e.target.value="";if(!chosen||!canSend||locked||reply||edit||voice)return;try{validateNormalFile(chosen);setFile(chosen);setActionError("");}catch(err){setFile(null);setActionError(err.message);}}
+  function startVoice(){if(!canSend||locked||reply||edit||file||voice||draft.trim())return;setActionError("");recorder.current?.start();}
+  async function uploadAttachment(){
+    if(!canSend||locked||writePending.current||chatMode!=="normal"||reply||edit||(!file&&!voice))return;
+    const controller=new AbortController();uploadAbort.current=controller;writePending.current=true;setSending(true);setActionError("");
+    const timer=setTimeout(()=>controller.abort(),90000);
+    try{
+      const {path,method,body,kind}=groupMediaRequest(groupId,{file:voice||file,text:voice?"":draft,voice:Boolean(voice)});
+      const r=await request(path,{method,body,signal:controller.signal});
+      if(!mounted.current||controller.signal.aborted||token()!==sessionToken)return;
+      const item=validateGroupMediaResponse(r,{groupId,userId,kind,text:voice?"":draft});
+      stick.current=true;appendMessage(item);clearDraft();await load();
+    }catch(e){if(mounted.current&&token()===sessionToken)setActionError(`${controller.signal.aborted?"Upload interrupted":e.message} — refresh before retrying if the result is uncertain.`);}
+    finally{clearTimeout(timer);if(uploadAbort.current===controller)uploadAbort.current=null;writePending.current=false;if(mounted.current)setSending(false);}
+  }
+  function switchMode(mode){if(writePending.current||recording)return;clearDraft();setActionError("");setChatMode(mode);}
+  async function write(action,options,clear=false){
+    if(!mine||writePending.current||busy||recording||chatMode!=="normal")return;
+    writePending.current=true;setSending(true);setActionError("");
+    try {
+      const {path,method,body}=groupActionRequest(groupId,action,options);
+      const r=await request(path,{method,body});
+      if(!mounted.current)return;
+      if(action==="send"){stick.current=true;appendMessage(r.data);}
+      if(clear)clearDraft();
+      await load();
+    } catch(e){if(mounted.current)setActionError(`${e.message} — refresh before retrying if the result is uncertain.`);}
+    finally{writePending.current=false;if(mounted.current)setSending(false);}
+  }
+  function submitMessage(e){e.preventDefault();if(locked)return;if(file||voice){uploadAttachment();return;}if(!draft.trim()||(!edit&&!canSend))return;write(edit?"edit":"send",{text:draft,messageId:edit?id(edit):undefined,replyTo:reply?id(reply):undefined},true);}
+
   const isCreator = Boolean(mine && mine.role === "admin" && id(group?.createdBy) === userId);
   async function groupLifecycle(kind) {
     if (busy || !mine || (kind === "delete" && !isCreator) || (kind === "leave" && isCreator)) return;
@@ -188,25 +253,45 @@ function GroupRoom({groupId,userId,socket,onUnavailable,onGroupChanged,onGroupVo
   }
   return <section className="gc-room">
     <header className="gc-room-header"><Avatar group={group}/><div><strong>{group?.name||"Loading group…"}</strong><small>{group?.members?.length||0} members</small></div><button type="button" title="Start group voice call" aria-label="Start group voice call" disabled={!mine||busy||!onGroupVoiceCall} onClick={()=>onGroupVoiceCall({id:groupId,name:group.name})}>📞 Call</button><button type="button" title="Start group video call" aria-label="Start group video call" disabled={!mine||busy||!onGroupVideoCall} onClick={()=>onGroupVideoCall({id:groupId,name:group.name})}>Video Call</button><button type="button" disabled={!mine} onClick={()=>{setShowVideoHistory(false);setShowHistory(v=>!v);}}>History</button><button type="button" disabled={!mine} onClick={()=>{setShowHistory(false);setShowVideoHistory(v=>!v);}}>Video History</button><button onClick={()=>setShowInfo(v=>!v)}>ⓘ Info</button><button onClick={load}>Refresh</button></header>
-    {mine&&<ActualEncryptedGroup key={`${groupId}:${userId}`} groupId={groupId} allowed={Boolean(mine)}/>}
+    {mine&&<div className="ng-tabs" role="group" aria-label="Group chat mode">
+      <button type="button" aria-pressed={chatMode==="normal"} disabled={locked} onClick={()=>switchMode("normal")}>Normal chat</button>
+      <button type="button" aria-pressed={chatMode==="encrypted"} disabled={locked} onClick={()=>switchMode("encrypted")}>Encrypted chat</button>
+    </div>}
+    {mine&&chatMode==="encrypted"&&<ActualEncryptedGroup key={`${groupId}:${userId}`} groupId={groupId} allowed={Boolean(mine)}/>}
 
     {showHistory&&mine&&<GroupCallHistory key={`${groupId}:${userId}`} groupId={groupId} userId={userId} onClose={()=>setShowHistory(false)}/>}
     {showVideoHistory&&mine&&<GroupVideoHistory groupId={groupId} userId={userId} groupName={group?.name} onClose={()=>setShowVideoHistory(false)}/>}
     {showInfo&&group&&<GroupSettings key={`${group._id}:${group.updatedAt||""}`} group={group} userId={userId} disabled={busy} onClose={()=>setShowInfo(false)} onChanged={async()=>{await load();onGroupChanged();}} onLifecycle={groupLifecycle}/>}
     {error&&<div className="gc-error" role="alert">{error}</div>}
-    {mine && <details className="legacy-chat-archive">
-      <summary>Legacy group message archive (not E2EE)</summary>
-      <p>Read-only history. Use encrypted group chat for new messages.</p>
-      <div className="gc-messages" ref={scroll} style={{maxHeight:260,overflow:"auto"}}>
-        {more && <button type="button" onClick={()=>{stick.current=false;setPages(p=>Math.min(p+1,1000));}}>Load older messages</button>}
-        {messages.map(m=><article key={id(m)} className={`gc-bubble ${id(m.sender)===userId?"gc-own":""}`}>
+    {mine && chatMode==="normal" && <div className="ng-panel">
+      <p className="ng-notice">Normal group chat — not end-to-end encrypted. Encrypted history stays separate.</p>
+      <div className="gc-messages ng-messages" ref={scroll} onScroll={()=>{const el=scroll.current;if(el)stick.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}}>
+        {more && <button type="button" disabled={locked} onClick={()=>{stick.current=false;setPages(p=>Math.min(p+1,1000));}}>Load older messages</button>}
+        {messages.map(m=>{const own=id(m.sender)===userId;const age=Date.now()-Date.parse(m.createdAt);const available=!m.isDeletedForEveryone&&m.messageType!=="system";const parent=messages.find(x=>id(x)===id(m.replyTo)&&!x.isDeletedForEveryone);return <article key={id(m)} className={`gc-bubble ${own?"gc-own":""}`}>
           <strong>{m.sender?.name||"Member"}</strong>
-          {!m.isDeletedForEveryone && m.attachment && <Attachment groupId={groupId} message={m}/>}
+          {available&&m.replyTo&&<blockquote className="ng-reply">{parent?`${parent.sender?.name||"Member"}: ${parent.text||"Attachment"}`:"Reply to a message"}</blockquote>}
+          {available && m.attachment && <Attachment groupId={groupId} message={m}/>}
           <div className="gc-text">{m.isDeletedForEveryone?"This message was deleted":m.text}</div>
-          <small>{time(m.createdAt)}</small>
-        </article>)}<div ref={end}/>
+          <small>{time(m.createdAt)}{m.isEdited&&!m.isDeletedForEveryone?" · Edited":""}</small>
+          {available&&<div className="ng-reactions">{EMOJIS.map(emoji=>{const count=(m.reactions||[]).filter(r=>r.emoji===emoji).length;const mineReacted=(m.reactions||[]).some(r=>r.emoji===emoji&&id(r.user)===userId);return <button key={emoji} type="button" aria-label={`React ${emoji}`} aria-pressed={mineReacted} disabled={locked} onClick={()=>write("reaction",{messageId:id(m),emoji})}>{emoji}{count?` ${count}`:""}</button>;})}</div>}
+          <div className="ng-actions">
+            {available&&canSend&&<button type="button" disabled={locked||!!file||!!voice} onClick={()=>{setEdit(null);setReply(m);}}>Reply</button>}
+            {available&&own&&m.messageType==="text"&&age>=0&&age<=900000&&<button type="button" disabled={locked||!!file||!!voice} onClick={()=>{setReply(null);setEdit(m);setDraft(m.text||"");}}>Edit</button>}
+            <button type="button" disabled={locked} onClick={()=>{if(window.confirm("Hide this message only for you?"))write("delete-for-me",{messageId:id(m)});}}>Delete for me</button>
+            {available&&own&&age>=0&&age<=86400000&&<button type="button" disabled={locked} onClick={()=>{if(window.confirm("Delete this message for everyone?"))write("delete-for-everyone",{messageId:id(m)});}}>Delete for everyone</button>}
+          </div>
+        </article>;})}<div ref={end}/>
       </div>
-    </details>}
+      {actionError&&<p role="alert" className="gc-error">{actionError}</p>}
+      {!canSend&&!edit&&<p className="ng-notice">Only admins can send new messages in this group.</p>}
+      {(canSend||edit)&&<form className="ng-composer" onSubmit={submitMessage}>
+        {(reply||edit)&&<div className="ng-reply">{edit?"Editing message":`Reply: ${reply.text||"Attachment"}`} <button type="button" disabled={locked} onClick={clearDraft}>Cancel</button></div>}
+        {file&&<div className="ng-media-preview"><span>{file.name} · {(file.size/1024).toFixed(0)} KB</span><button type="button" disabled={locked} onClick={()=>setFile(null)}>Remove</button></div>}
+        {recording&&<div className="ng-media-preview" role="status"><span>{phase==="requesting"?"Waiting for microphone…":phase==="stopping"?"Finishing recording…":"● Recording (max 2 minutes)"}</span><button type="button" disabled={phase!=="recording"} onClick={()=>recorder.current?.stop()}>Stop</button><button type="button" onClick={()=>recorder.current?.cancel()}>Cancel</button></div>}
+        {voice&&<div className="ng-media-preview"><GroupVoicePreview file={voice}/><button type="button" disabled={locked} onClick={()=>setVoice(null)}>Discard voice</button></div>}
+        <div className="ng-input"><label className="ng-attach">📎 <input type="file" aria-label="Attach group file" accept={MEDIA_ACCEPT} disabled={locked||!canSend||!!reply||!!edit||!!voice} onChange={chooseFile}/></label><textarea aria-label="Group message" placeholder={file?"Add a caption (optional)…":"Type a group message…"} maxLength={5000} rows={2} value={draft} disabled={locked||!!voice} onChange={e=>setDraft(e.target.value)}/><button type="button" aria-label="Record group voice message" disabled={locked||!canSend||!!reply||!!edit||!!file||!!voice||!!draft.trim()} onClick={startVoice}>🎙️</button><button type="submit" className="gc-primary" disabled={locked||(!draft.trim()&&!file&&!voice)}>{sending?"Working…":edit?"Save edit":"Send"}</button></div>
+      </form>}
+    </div>}
 
   </section>;
 }

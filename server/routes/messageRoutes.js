@@ -7,6 +7,8 @@ const {
 } = require("../middleware/legacyReadOnly");
 
 const {
+  sendMessage,
+  forwardMessage,
   getMessages,
   markDelivered,
   markSeen,
@@ -16,6 +18,7 @@ const {
 } = require("../controllers/messageController");
 
 const {
+  sendMediaMessage,
   getMedia,
 } = require("../controllers/mediaController");
 
@@ -53,6 +56,50 @@ const {
 } = require("../controllers/searchContextController");
 
 const protect = require("../middleware/authMiddleware");
+const User = require("../models/User");
+const { isEitherBlocked } = require("../middleware/checkBlocked");
+const { limiter } = require("../middleware/apiSecurity");
+const { createNormalTextGuard } = require("../middleware/normalTextGuard");
+const normalTextGuard = createNormalTextGuard({
+  activeReceiver: id => User.exists({ _id: id, isBlocked: { $ne: true }, isPhoneVerified: true }),
+  isEitherBlocked,
+});
+const { editMessage } = require("../controllers/editMessageController");
+const Message = require("../models/Message");
+const { createNormalActionGuard } = require("../middleware/normalActionGuard");
+const actionDeps = {
+  findVisible: (id, self) => Message.findOne({ _id: id, deletedFor: { $ne: self },
+    isDeletedForEveryone: { $ne: true }, $or: [{ sender: self }, { receiver: self }] }).lean(),
+  activeReceiver: id => User.exists({ _id: id, isBlocked: { $ne: true }, isPhoneVerified: true }),
+  isEitherBlocked,
+};
+const normalEditGuard = createNormalActionGuard({ ...actionDeps, action: "edit" });
+const normalForwardGuard = createNormalActionGuard({ ...actionDeps, action: "forward" });
+const { reactToMessage } = require("../controllers/reactionController");
+const { createNormalReactionGuard } = require("../middleware/normalReactionGuard");
+const normalReactionGuard = createNormalReactionGuard(actionDeps);
+const normalTextLimit = limiter({ limit: 60, windowMs: 60000, key: req => String(req.user._id) });
+
+const mediaUpload = require("../middleware/mediaUpload");
+const { createNormalMediaGuard } = require("../middleware/normalMediaGuard");
+const normalMediaGuard = createNormalMediaGuard({
+  activeReceiver: id => User.exists({ _id: id, isBlocked: { $ne: true }, isPhoneVerified: true }),
+  isEitherBlocked,
+});
+const normalVoiceGuard = createNormalMediaGuard({
+  activeReceiver: id => User.exists({ _id: id, isBlocked: { $ne: true }, isPhoneVerified: true }),
+  isEitherBlocked, voice: true,
+});
+const normalMediaLimit = limiter({ limit: 10, windowMs: 60000, key: req => String(req.user._id) });
+// Rate limit before parsing the upload; validate contact and mode before Cloudinary.
+router.post("/normal/send-media", protect, normalMediaLimit, mediaUpload, normalMediaGuard, sendMediaMessage);
+router.post("/normal/send-voice", protect, normalMediaLimit, mediaUpload, normalVoiceGuard, sendMediaMessage);
+
+// Explicit non-E2EE mode. The old encrypted-only routes remain blocked.
+router.post("/normal/send", protect, normalTextLimit, normalTextGuard, sendMessage);
+router.patch("/normal/edit/:messageId", protect, normalTextLimit, normalEditGuard, editMessage);
+router.post("/normal/forward", protect, normalTextLimit, normalForwardGuard, forwardMessage);
+router.patch("/normal/reaction/:messageId", protect, normalTextLimit, normalReactionGuard, reactToMessage);
 
 // LEGACY MESSAGE SENDING - BLOCKED
 router.post("/send", protect, rejectLegacyWrite);

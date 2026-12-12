@@ -1,4 +1,8 @@
 import ActualEncryptedChat from "./ActualEncryptedChat.jsx";
+import NormalChatPanel from "./NormalChatPanel.jsx";
+import NormalMessageActions from "./NormalMessageActions.jsx";
+import NormalReactionControl from "./NormalReactionControl.jsx";
+import { sendNormalReaction } from "../utils/normalReactionApi.mjs";
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { fetchPrivateMedia } from "./privateMedia";
@@ -1406,6 +1410,20 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     ));
   };
 
+  const reactNormalMessage = async (item, emoji, signal) => {
+    const messageId = getId(item._id), peer = getId(selectedUser?._id), sentToken = token();
+    if (!blockReady || selectedBlocked || messagesLoading || item.isDeletedForEveryone || activeChatIdRef.current !== peer || reactionRequests.current.has(messageId)) throw Error("Message unavailable");
+    const pending = { receivedSocketUpdate: false };
+    reactionRequests.current.set(messageId, pending);
+    try {
+      const update = await sendNormalReaction({apiUrl:API_URL,authToken:sentToken,senderId:currentUserId,peerId:peer,messageId,emoji,signal});
+      if (signal.aborted) throw Error("Reaction not confirmed. Refresh chat before retrying.");
+      if (token() === sentToken && activeChatIdRef.current === peer && !pending.receivedSocketUpdate) applyReactionUpdate(update);
+    } finally {
+      if (reactionRequests.current.get(messageId) === pending) reactionRequests.current.delete(messageId);
+    }
+  };
+
   const cancelEdit = () => {
     if (editRequestRef.current) return;
     setEditing(null);
@@ -2030,28 +2048,49 @@ const Profile = ({ user, onLogout, notificationControl }) => {
                 onClick={() => voiceCallRef.current?.start(selectedUser, "video")}>📹 Video</button>
 
             </header>
-            <ActualEncryptedChat
-              key={`${currentUserId}:${selectedUser._id}`}
-              peerId={selectedUser._id}
-              allowed={blockReady && !selectedBlocked}
-            />
-            <details key={`legacy:${currentUserId}:${selectedUser._id}`} className="legacy-chat-archive">
-              <summary>Legacy message archive (not E2EE)</summary>
-              <p>Read-only history. New messages must use encrypted chat above.</p>
-              {messagesLoading && <p>Loading legacy messages…</p>}
+            <NormalChatPanel
+              key={`${currentUserId}:${selectedUser._id}:${blockReady && !selectedBlocked}`}
+              onRecordingStatus={setRecordingStatus}
+              replyTo={replyTo} onClearReply={item=>setReplyTo(item || null)}
+              apiUrl={API_URL} authToken={token()} senderId={currentUserId}
+              receiverId={getId(selectedUser._id)} allowed={blockReady && !selectedBlocked}
+              loading={messagesLoading}
+              onSent={(item, sentToken) => {
+                if (token() !== sentToken || activeChatIdRef.current !== getId(item.receiver)) return;
+                setMessages(previous => previous.some(message => getId(message._id) === getId(item._id)) ? previous : [...previous, item]);
+                fetchRecentChats();
+              }}
+              encrypted={<ActualEncryptedChat key={`${currentUserId}:${selectedUser._id}`} peerId={selectedUser._id} allowed={blockReady && !selectedBlocked} />}
+            >
+              {({selectReply,actionsDisabled}) => <>
+              {messagesLoading && <p>Loading messages…</p>}
               {chatError && <p role="alert">{chatError}</p>}
-              <section className="messages-container" style={{maxHeight: 260, overflow: "auto"}}>
-                {messages.map(item => <div key={item._id} className="message-row">
-                  <div className="message-bubble">
+              <section className="messages-container">
+                {messages.filter(item => {
+                  const peer = getId(selectedUser._id), from = getId(item.sender), to = getId(item.receiver);
+                  return (from === currentUserId && to === peer) || (to === currentUserId && from === peer);
+                }).map(item => <div key={item._id} className={`message-row ${isOwnMessage(item) ? "own" : "received"}`} style={{display:"flex",justifyContent:isOwnMessage(item)?"flex-end":"flex-start"}}>
+                  <div className="message-bubble mc-normal-bubble">
                     <strong>{isOwnMessage(item) ? "You" : selectedUser.name}</strong>
+                    {!item.isDeletedForEveryone && item.isForwarded && <small>Forwarded</small>}
+                    {!item.isDeletedForEveryone && item.replyTo && typeof item.replyTo === "object" && <blockquote className="mc-normal-reply">{item.replyTo.isDeletedForEveryone ? "This message was deleted" : String(item.replyTo.text || "Message").slice(0,160)}</blockquote>}
                     <p>{item.isDeletedForEveryone ? "This message was deleted" : item.text}</p>
                     {!item.isDeletedForEveryone && item.attachment && <MediaMessage item={item} authToken={token()} searchWord="" />}
-                    <small>{item.createdAt ? new Date(item.createdAt).toLocaleString() : ""}</small>
+                    <small>{item.createdAt ? new Date(item.createdAt).toLocaleString() : ""}{isOwnMessage(item) && !item.isDeletedForEveryone ? ` · ${item.status || "sent"}` : ""}{item.isEdited && !item.isDeletedForEveryone ? " · Edited" : ""}</small>
+                    {!item.isDeletedForEveryone && <NormalReactionControl key={`${currentUserId}:${getId(selectedUser._id)}:${getId(item._id)}`} item={item} self={currentUserId} open={openReactionId===getId(item._id)} onToggle={()=>setOpenReactionId(prev=>prev===getId(item._id)?"":getId(item._id))} onClose={()=>setOpenReactionId(prev=>prev===getId(item._id)?"":prev)} allowed={blockReady&&!selectedBlocked} disabled={actionsDisabled||messagesLoading} onReact={(emoji,signal)=>reactNormalMessage(item,emoji,signal)}/>}
+                    {!messagesLoading && <NormalMessageActions item={item} apiUrl={API_URL} authToken={token()} senderId={currentUserId} peerId={getId(selectedUser._id)} allowed={blockReady && !selectedBlocked} disabled={actionsDisabled} canEdit={canEditMessage(item,currentUserId,editClock)} contacts={users.filter(u=>getId(u._id)!==currentUserId && !blockedIds.has(getId(u._id)))} onReply={selectReply} onResult={({action,messageId,item:result,token:sentToken})=>{
+                      if(token()!==sentToken || activeChatIdRef.current!==getId(selectedUser._id))return;
+                      if(action==="edit")applyEditUpdate(result);
+                      else if(action==="forward"){
+                        if(getId(result.receiver)===activeChatIdRef.current)setMessages(previous=>previous.some(m=>getId(m._id)===getId(result._id))?previous:[...previous,result]);
+                        fetchRecentChats();
+                      }else handleMessageDeleted({messageId,deleteType:action});
+                    }}/>}
                   </div>
                 </div>)}
                 <div ref={messagesEndRef}/>
-              </section>
-            </details>
+              </section></>}
+            </NormalChatPanel>
             {selectedBlocked && <button type="button" disabled={!blockReady || Boolean(blockPending)} onClick={() => changeBlock(selectedUser, "unblock")}>Unblock contact</button>}
             {!blockReady && <button type="button" onClick={fetchBlockedContacts}>Retry contact settings</button>}
 
