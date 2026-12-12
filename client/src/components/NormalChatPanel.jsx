@@ -104,6 +104,7 @@ export default function NormalChatPanel({
 }) {
   const [mode, setMode] = useState("normal");
   const [text, setText] = useState("");
+  const [file, setFile] = useState(null);
   const [attachmentOpen, setAttachmentOpen] = useState(false);
   const [voice, setVoice] = useState(null);
   const [phase, setPhase] = useState("idle");
