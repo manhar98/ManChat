@@ -429,71 +429,6 @@
 }
 
 
-.mc-attachment-menu {
-  position: relative;
-  flex-shrink: 0;
-}
-
-.mc-attachment-menu summary {
-  list-style: none;
-  width: 42px;
-  height: 42px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--nc-surface);
-  cursor: pointer;
-  font-size: 22px;
-}
-
-.mc-attachment-menu summary::-webkit-details-marker {
-  display: none;
-}
-
-.mc-attachment-options {
-  position: absolute;
-  bottom: 58px;
-  left: 0;
-  width: min(280px, 80vw);
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  padding: 16px;
-  border-radius: 18px;
-  background: var(--nc-panel);
-  color: var(--nc-text);
-  box-shadow: 0 5px 25px #0004;
-  z-index: 100;
-}
-
-.mc-attachment-options label {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 12px;
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.mc-attachment-options label span {
-  font-size: 28px;
-}
-
-.mc-attachment-options input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.mc-attachment-options label:has(input:disabled) {
-  opacity: 0.5;
-}
-
 
 /* WhatsApp Style Attachment Menu */
 
@@ -688,5 +623,125 @@
 
   .mc-normal-chat .mc-preview-header {
     font-size: 13px;
+  }
+}
+
+/* ManChat Responsive Composer Fix */
+
+.mc-normal-chat .mc-normal-composer {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  gap: 7px;
+  padding: 8px 12px;
+}
+
+.mc-normal-chat .mc-normal-composer > input {
+  flex: 1 1 0%;
+  width: 0;
+  min-width: 0;
+  height: 44px;
+  box-sizing: border-box;
+}
+
+.mc-normal-chat .mc-normal-composer > button {
+  flex: 0 0 auto;
+  min-width: 44px;
+  height: 44px;
+}
+
+.mc-normal-chat .mc-normal-composer > .mc-normal-attach {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  font-size: 21px;
+}
+
+.mc-normal-chat .mc-attachment-menu {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: calc(100% - 16px);
+  align-self: stretch;
+}
+
+.mc-normal-chat .mc-attachment-option {
+  min-width: 0;
+}
+
+.mc-normal-chat .mc-attachment-option input {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@media (max-width: 600px) {
+  .mc-normal-chat .mc-normal-composer {
+    gap: 5px;
+    padding: 7px;
+    padding-bottom: max(7px, env(safe-area-inset-bottom));
+  }
+
+  .mc-normal-chat .mc-normal-composer > input {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: 0;
+    height: 42px;
+    padding: 0 10px;
+    font-size: 16px;
+  }
+
+  .mc-normal-chat .mc-normal-composer > button {
+    min-width: 40px;
+    height: 40px;
+    padding: 0 8px;
+  }
+
+  .mc-normal-chat .mc-normal-composer > .mc-normal-attach {
+    flex: 0 0 40px;
+    width: 40px;
+    min-width: 40px;
+    max-width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 20px;
+  }
+
+  .mc-normal-chat .mc-attachment-menu {
+    margin: 6px;
+    max-width: calc(100% - 12px);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 12px 5px;
+    gap: 4px;
+  }
+
+  .mc-normal-chat .mc-attachment-icon {
+    width: 42px;
+    height: 42px;
+    font-size: 22px;
+  }
+
+  .mc-normal-chat .mc-attachment-option {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 350px) {
+  .mc-normal-chat .mc-normal-composer {
+    gap: 3px;
+    padding-inline: 5px;
+  }
+
+  .mc-normal-chat .mc-normal-composer > input {
+    padding-inline: 7px;
   }
 }

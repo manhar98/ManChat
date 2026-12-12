@@ -162,6 +162,7 @@ export default function NormalChatPanel({
     )
       return;
     setError("");
+    setAttachmentOpen(false);
     recorder.current?.start();
   }
   function chooseFile(event) {
@@ -207,6 +208,7 @@ export default function NormalChatPanel({
       () => controller.abort(),
       file || voice ? 90000 : 20000,
     );
+    setAttachmentOpen(false);
     setBusy(true);
     setError("");
     try {
@@ -265,6 +267,7 @@ export default function NormalChatPanel({
           disabled={busy || recording}
           aria-pressed={mode === "encrypted"}
           onClick={() => {
+            setAttachmentOpen(false);
             setMode("encrypted");
             setText("");
             setFile(null);
@@ -445,52 +448,26 @@ export default function NormalChatPanel({
               </div>
             )}
           <form className="mc-normal-composer" onSubmit={submit}>
-            <details className="mc-attachment-menu">
-              <summary aria-label="Open attachments">📎</summary>
-
-              <div className="mc-attachment-options">
-                {[
-                  {
-                    name: "Gallery",
-                    icon: "🖼️",
-                    accept: "image/jpeg,image/png,image/webp,image/gif",
-                  },
-                  {
-                    name: "Camera",
-                    icon: "📷",
-                    accept: "image/*",
-                    capture: "environment",
-                  },
-                  { name: "Document", icon: "📄", accept: ".pdf,.docx,.xlsx" },
-                  { name: "Video", icon: "🎥", accept: "video/mp4,video/webm" },
-                ].map((option) => (
-                  <label key={option.name}>
-                    <span>{option.icon}</span>
-                    {option.name}
-
-                    <input
-                      type="file"
-                      aria-label={option.name}
-                      accept={option.accept}
-                      capture={option.capture}
-                      disabled={
-                        !allowed ||
-                        busy ||
-                        loading ||
-                        recording ||
-                        !!voice ||
-                        !!replyTo
-                      }
-                      onChange={(event) => {
-                        const menu = event.target.closest("details");
-                        chooseFile(event);
-                        if (menu) menu.open = false;
-                      }}
-                    />
-                  </label>
-                ))}
-              </div>
-            </details>
+            <button
+              type="button"
+              className="mc-normal-attach"
+              title="Attachments"
+              aria-label="Attachments"
+              aria-expanded={attachmentOpen}
+              disabled={
+                !allowed ||
+                busy ||
+                loading ||
+                recording ||
+                !!voice ||
+                !!replyTo
+              }
+              onClick={() =>
+                setAttachmentOpen(prev => !prev)
+              }
+            >
+              {attachmentOpen ? "✕" : "📎"}
+            </button>
             <input
               aria-label="Normal message"
               placeholder={
