@@ -1,3 +1,4 @@
+import ManChatLinkText from "./ManChatLinkText.jsx";
 import {
   useState,
   useEffect,
@@ -555,7 +556,7 @@ export default function SavedMessages({ onClose, currentUserId }) {
                   )}
 
                   {item.text && (
-                    <p>{item.text}</p>
+                    <p><ManChatLinkText text={item.text} /></p>
                   )}
 
                   <small>

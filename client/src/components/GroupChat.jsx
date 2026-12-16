@@ -1,3 +1,4 @@
+import ManChatLinkText from "./ManChatLinkText.jsx";
 import { groupMediaRequest, validateGroupMediaResponse } from "../utils/normalGroupMediaApi.mjs";
 import { MEDIA_ACCEPT, validateNormalFile } from "../utils/normalMediaApi.mjs";
 import { createVoiceRecorder } from "../utils/normalVoiceRecorder.mjs";
@@ -273,7 +274,7 @@ function GroupRoom({groupId,userId,socket,onUnavailable,onGroupChanged,onGroupVo
           <strong>{m.sender?.name||"Member"}</strong>
           {available&&m.replyTo&&<blockquote className="ng-reply">{parent?`${parent.sender?.name||"Member"}: ${parent.text||"Attachment"}`:"Reply to a message"}</blockquote>}
           {available && m.attachment && <Attachment groupId={groupId} message={m}/>}
-          <div className="gc-text">{m.isDeletedForEveryone?"This message was deleted":m.text}</div>
+          <div className="gc-text">{m.isDeletedForEveryone?"This message was deleted":m.messageType==="system"?m.text:<ManChatLinkText text={m.text} />}</div>
           <small>{time(m.createdAt)}{m.isEdited&&!m.isDeletedForEveryone?" · Edited":""}</small>
           {available && (m.reactions||[]).length>0 && <div className="ng-reaction-summary" aria-label="Message reactions">{EMOJIS.map(emoji=>{const count=(m.reactions||[]).filter(r=>r.emoji===emoji).length;return count ? <span key={emoji}>{emoji} {count}</span> : null;})}</div>}
           <details className="ng-tools"><summary aria-label="Group message actions">⋯</summary>

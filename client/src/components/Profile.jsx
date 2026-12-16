@@ -9,6 +9,8 @@ import { fetchPrivateMedia } from "./privateMedia";
 import "./Profile.css";
 import SavedMessages from "./SavedMessages.jsx";
 import ManChatNavigation from "./ManChatNavigation.jsx";
+import ManChatInvite from "./ManChatInvite.jsx";
+import ManChatLinkText from "./ManChatLinkText.jsx";
 import "./Reaction.css";
 import "./EditMessage.css";
 import "./StarredMessages.css";
@@ -1798,6 +1800,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
             ? React.cloneElement(notificationControl, {
                 renderExtraSettings: (closeMenu, busy) => (
                   <div className="mc-settings-shortcuts">
+                    <ManChatInvite />
     <button
       type="button"
       onClick={() => {
@@ -2207,7 +2210,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
                   <div className="mc-normal-bubble">
                     {!item.isDeletedForEveryone && item.isForwarded && <small className="mc-normal-forwarded">↪ Forwarded</small>}
                     {!item.isDeletedForEveryone && item.replyTo && typeof item.replyTo === "object" && <blockquote className="mc-normal-reply">{item.replyTo.isDeletedForEveryone ? "This message was deleted" : String(item.replyTo.text || "Message").slice(0,160)}</blockquote>}
-                    {(item.isDeletedForEveryone || item.text) && <p className="mc-normal-text">{item.isDeletedForEveryone ? "This message was deleted" : item.text}</p>}
+                    {(item.isDeletedForEveryone || item.text) && <p className="mc-normal-text">{item.isDeletedForEveryone ? "This message was deleted" : <ManChatLinkText text={item.text} />}</p>}
                     {!item.isDeletedForEveryone && item.attachment && <MediaMessage item={item} authToken={token()} searchWord="" />}
                     <div className="mc-normal-meta">
                       {item.isEdited && !item.isDeletedForEveryone && <span>Edited</span>}
@@ -2347,7 +2350,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
                   <article className="starred-list-item" key={getId(message._id)}>
                     <div className="starred-item-meta"><strong>{own ? "You → " : ""}{partner?.name || "Chat"}</strong><small>{message.createdAt ? new Date(message.createdAt).toLocaleString("en-IN") : ""}</small></div>
                     {message.attachment && <MediaMessage item={message} authToken={token()} />}
-                    <p>{message.text}</p>
+                    <p><ManChatLinkText text={message.text} /></p>
                     <div className="starred-item-actions">
                       <button type="button" onClick={() => openOriginalMessage(message)}>Open chat ↗</button>
                       <button type="button" disabled={pendingStars.includes(getId(message._id))} onClick={() => toggleStar(message)}>★ Unstar</button>
