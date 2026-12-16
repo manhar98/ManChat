@@ -79,6 +79,13 @@ const actionLimit = limiter({
 });
 
 // GET SAVED MESSAGES
+router.get(
+  "/",
+  protect,
+  listLimit,
+  getSavedMessages
+);
+
 // GET PRIVATE STORAGE USAGE
 router.get(
   "/storage",
