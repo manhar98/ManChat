@@ -120,3 +120,4 @@ npm-debug.log*
 # Local settings
 .DS_Store
 Thumbs.db
+*.step*-backup

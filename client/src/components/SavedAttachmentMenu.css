@@ -1,0 +1,69 @@
+.mc-saved-attachment {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.mc-saved-attachment-menu {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 0;
+
+  width: min(330px, calc(100vw - 36px));
+
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+
+  padding: 16px 10px;
+
+  background: var(--mc-panel, #ffffff);
+  color: var(--mc-text, #17212b);
+
+  border: 1px solid var(--mc-border, #e5e7eb);
+  border-radius: 20px;
+
+  box-shadow: 0 8px 30px #00000026;
+
+  z-index: 50;
+}
+
+.mc-saved-attachment-menu button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  min-width: 0;
+}
+
+.mc-saved-attachment-icon {
+  width: 49px;
+  height: 49px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: white;
+  font-size: 23px;
+}
+
+.mc-saved-attachment-menu small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.mc-saved-attachment-menu button:hover {
+  opacity: 0.8;
+}
+
+@media (max-width: 650px) {
+  .mc-saved-attachment-menu {
+    padding: 14px 6px;
+    gap: 4px;
+  }
+
+  .mc-saved-attachment-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 21px;
+  }
+}

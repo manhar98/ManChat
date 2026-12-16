@@ -7,6 +7,8 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import { io } from "socket.io-client";
 import { fetchPrivateMedia } from "./privateMedia";
 import "./Profile.css";
+import SavedMessages from "./SavedMessages.jsx";
+import ManChatNavigation from "./ManChatNavigation.jsx";
 import "./Reaction.css";
 import "./EditMessage.css";
 import "./StarredMessages.css";
@@ -160,6 +162,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
   const currentUserId = getId(user?._id || user?.id);
 
   const [showCalls, setShowCalls] = useState(false);
+  const [showSavedMessages, setShowSavedMessages] = useState(false);
   const [showGroupChat, setShowGroupChat] = useState(false);
   const [showStatus, setShowStatus] = useState(false);
   const [search, setSearch] = useState("");
@@ -1749,41 +1752,156 @@ const Profile = ({ user, onLogout, notificationControl }) => {
         {showStatus && <StatusPanel user={user} socket={callSocket} onClose={() => setShowStatus(false)} />}
         {showGroupChat && <GroupChat user={user} socket={callSocket} onGroupVoiceCall={group => { if(recordingStatus === "idle") groupVoiceCallRef.current?.open(group); }} onGroupVideoCall={callSocket && recordingStatus === "idle" ? group => groupVideoCallRef.current?.open(group) : undefined} onClose={() => setShowGroupChat(false)} />}
       </Suspense>
-      <aside className="sidebar">
+
+      <ManChatNavigation
+        active={
+          showCalls ? "calls" :
+          showStatus ? "status" :
+          showGroupChat ? "groups" :
+          "chats"
+        }
+
+        onChats={() => {
+          if (selectedUser) {
+            cancelRecording();
+            voiceFileRef.current = null;
+            stopTyping();
+            activeChatIdRef.current = "";
+            setMediaFile(null);
+            setReplyTo(null);
+            setSelectedUser(null);
+          }
+
+          setShowArchived(false);
+          setArchiveSearch("");
+        }}
+
+        onCalls={() => setShowCalls(true)}
+        onStatus={() => setShowStatus(true)}
+        onGroups={() => setShowGroupChat(true)}
+        onProfile={() => setShowProfile(true)}
+
+        profileImage={preview}
+        fallbackImage={DEFAULT_IMAGE}
+
+        hideOnMobile={
+          showCalls ||
+          showStatus ||
+          showGroupChat ||
+          showProfile ||
+          showStarred ||
+          showBlockedContacts
+        }
+
+        notificationControl={
+          React.isValidElement(notificationControl)
+            ? React.cloneElement(notificationControl, {
+                renderExtraSettings: (closeMenu, busy) => (
+                  <div className="mc-settings-shortcuts">
+    <button
+      type="button"
+      onClick={() => {
+        closeMenu();
+        setShowSavedMessages(true);
+      }}
+    >
+      🔖 Saved Messages
+    </button>
+
+                    <button type="button" onClick={() => {
+                      closeMenu();
+                      setShowProfile(true);
+                    }}>
+                      👤 My Profile
+                    </button>
+
+                    <button type="button" onClick={() => {
+                      closeMenu();
+                      openStarred();
+                    }}>
+                      ★ Starred Messages
+                    </button>
+
+                    <button type="button" onClick={() => {
+                      closeMenu();
+                      setShowBlockedContacts(true);
+                      fetchBlockedContacts();
+                    }}>
+                      Blocked Contacts ({blockedContacts.length})
+                    </button>
+
+                    {blockError && (
+                      <div role="alert">
+                        {blockError}
+                        <button type="button"
+                          onClick={fetchBlockedContacts}>
+                          Retry
+                        </button>
+                      </div>
+                    )}
+
+                    <button type="button"
+                      aria-pressed={soundEnabled}
+                      onClick={toggleNotificationSound}>
+                      {soundEnabled
+                        ? "Message Sound On"
+                        : "Enable Message Sound"}
+                    </button>
+
+                    {soundError && (
+                      <small role="alert">
+                        {soundError}
+                      </small>
+                    )}
+
+                    {muteError && (
+                      <div role="alert">
+                        {muteError}
+                        <button
+                          type="button"
+                          onClick={fetchMutedChats}
+                          disabled={muteLoading}
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    )}
+
+                    {!muteReady && muteLoading && (
+                      <small>Loading mute settings...</small>
+                    )}
+
+                    <button
+                      type="button"
+                      className="mc-settings-logout"
+                      disabled={busy}
+                      onClick={() => {
+                        closeMenu();
+                        cancelRecording();
+                        onLogout();
+                      }}
+                    >
+                      Logout
+                    </button>
+
+                  </div>
+                )
+              })
+            : notificationControl
+        }
+      />
+
+      {showSavedMessages && (
+    <SavedMessages
+      key={currentUserId}
+      currentUserId={currentUserId}
+      onClose={() => setShowSavedMessages(false)}
+    />
+  )}
+
+  <aside className="sidebar">
         <div className="sidebar-header">
-          <div className="mc-header-brand"><h2>Man Chat</h2>{notificationControl}</div>
-
-          <div className="header-actions">
-            <button type="button" className="starred-header-button" title="Status updates" aria-label="Status updates" onClick={() => setShowStatus(true)}>◉</button>
-            <button type="button" className="starred-header-button" title="Group chats" aria-label="Group chats" onClick={() => setShowGroupChat(true)}>👥</button>
-            <button type="button" className="starred-header-button" title="Starred Messages" aria-label="Starred Messages" onClick={openStarred}>★</button>
-            <button title="My Profile" onClick={() => setShowProfile(true)}>
-              <img
-                src={preview || DEFAULT_IMAGE}
-                alt="My profile"
-                onError={(event) => {
-                  event.currentTarget.src = DEFAULT_IMAGE;
-                }}
-              />
-            </button>
-
-            <button className="logout-icon" title="Logout" onClick={() => { cancelRecording(); onLogout(); }}>
-              ↪
-            </button>
-          </div>
-        </div>
-
-        <button type="button" className="mc-history-open" aria-label="Call history" onClick={() => setShowCalls(true)}>📞 Calls / Call History</button>
-
-        <div className="mute-sound-settings">
-          <button type="button" className="blocked-list-open" onClick={() => { setShowBlockedContacts(true); fetchBlockedContacts(); }}>⛔ Blocked contacts ({blockedContacts.length})</button>
-          {blockError && <div role="alert" className="block-error">{blockError} <button type="button" onClick={fetchBlockedContacts}>Retry</button></div>}
-          <button type="button" aria-pressed={soundEnabled} onClick={toggleNotificationSound}>
-            {soundEnabled ? "🔊 Sound On" : "🔇 Enable message sound"}
-          </button>
-          {soundError && <small role="alert">{soundError}</small>}
-          {muteError && <div className="mute-error" role="alert">{muteError} <button type="button" onClick={fetchMutedChats} disabled={muteLoading}>Retry</button></div>}
-          {!muteReady && muteLoading && <small>Loading mute settings…</small>}
+          <div className="mc-header-brand"><h2>Man Chat</h2></div>
         </div>
 
         <div className="search-container">
@@ -1804,6 +1922,22 @@ const Profile = ({ user, onLogout, notificationControl }) => {
         </div>
 
         <div className="users-list">
+
+    {!showArchived && !search.trim() && (
+      <button
+        type="button"
+        className="mc-saved-list-entry"
+        onClick={() => setShowSavedMessages(true)}
+      >
+        <span className="mc-saved-entry-icon">🔖</span>
+        <span className="mc-saved-entry-text">
+          <strong>Saved Messages</strong>
+          <small>Your private storage</small>
+        </span>
+        <span aria-hidden="true">›</span>
+      </button>
+    )}
+
           <h3>{showArchived ? "Archived Chats" : search.trim() ? "Registered Users" : "Recent Chats"}</h3>
 
           {showArchived ? (

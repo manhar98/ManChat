@@ -1,3 +1,6 @@
+const { assertUploadAssetIdentity } = require("./savedMediaReferenceGuard");
+const { createSavedMediaPublicId } = require("./savedMediaAssetIdentity");
+const { uploadWithTimeout } = require("./savedUploadTimeout");
 const cloudinary = require("../config/cloudinary");
 const { randomUUID } = require("crypto");
 
@@ -20,7 +23,7 @@ const supportedTypes = {
 };
 
 // UPLOAD MEDIA
-const uploadMedia = async (file) => {
+const uploadMedia = async (file, options = {}) => {
   if (!file || !file.buffer || !file.buffer.length) {
     const error = new Error("File is required");
     error.statusCode = 400;
@@ -68,14 +71,49 @@ const uploadMedia = async (file) => {
   }
 
   // Generate Unique Public ID
-  let publicId = `man-chat/media/${randomUUID()}`;
+  let publicId;
 
-  if (resourceType === "raw") {
-    publicId += `.${detected.ext}`;
+  if (options.beforeUpload) {
+    // Dedicated Saved Messages asset.
+    publicId = createSavedMediaPublicId(
+      resourceType,
+      detected.ext
+    );
+  } else {
+    // Existing chat media behavior.
+    publicId = `man-chat/media/${randomUUID()}`;
+
+    if (resourceType === "raw") {
+      publicId += `.${detected.ext}`;
+    }
+  }
+
+  // Persist upload tracking before any cloud request
+  if (options.beforeUpload !== undefined) {
+    if (typeof options.beforeUpload !== "function") {
+      throw new Error("Invalid upload tracking hook");
+    }
+
+    await options.beforeUpload({
+      publicId,
+      resourceType,
+      fileSize: file.size,
+    });
   }
 
   // Upload to Cloudinary
-  const result = await new Promise((resolve, reject) => {
+  const result = options.beforeUpload
+    ? await uploadWithTimeout(
+        cloudinary.uploader,
+        {
+          public_id: publicId,
+          resource_type: resourceType,
+          type: "authenticated",
+          overwrite: false,
+        },
+        file.buffer
+      )
+    : await new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
         public_id: publicId,
@@ -94,6 +132,14 @@ const uploadMedia = async (file) => {
 
     uploadStream.on("error", reject);
     uploadStream.end(file.buffer);
+  });
+
+  // Verify uploaded asset identity for tracked uploads
+  assertUploadAssetIdentity({
+    publicId,
+    resourceType,
+    result,
+    savedUpload: Boolean(options.beforeUpload),
   });
 
   // Check WebM video dimensions
