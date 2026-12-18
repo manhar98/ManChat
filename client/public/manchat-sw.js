@@ -16,7 +16,7 @@ self.addEventListener('notificationclick', event => {
   })());
 });
 
-// ManChat PWA4 offline fallback
+// ManChat PWA4 offline fallback - CSP refresh v2
 const mcOfflineCache = 'manchat-offline-v1';
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(mcOfflineCache).then(cache => cache.add(new Request('/offline.html', {cache:'reload'}))));
