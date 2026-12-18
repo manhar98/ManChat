@@ -97,6 +97,11 @@ router.post("/normal/send-voice", protect, normalMediaLimit, mediaUpload, normal
 
 // Explicit non-E2EE mode. The old encrypted-only routes remain blocked.
 router.post("/normal/send", protect, normalTextLimit, normalTextGuard, sendMessage);
+const poll5Handler = require("../services/poll5").handlers({Message:require("../models/Message"),User,isEitherBlocked});
+const poll5Read = limiter({limit:120,windowMs:60000,key:req=>String(req.user._id)});
+const poll5Vote = limiter({limit:30,windowMs:60000,key:req=>String(req.user._id)});
+router.get("/poll5/:id",protect,poll5Read,poll5Handler);
+router.post("/poll5/:id",protect,poll5Vote,poll5Handler);
 router.patch("/normal/edit/:messageId", protect, normalTextLimit, normalEditGuard, editMessage);
 router.post("/normal/forward", protect, normalTextLimit, normalForwardGuard, forwardMessage);
 router.patch("/normal/reaction/:messageId", protect, normalTextLimit, normalReactionGuard, reactToMessage);

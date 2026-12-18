@@ -1,6 +1,7 @@
 "use strict";
 const MAX_BYTES = 10 * 1024 * 1024;
 const MEDIA_TYPES = new Set([
+  "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav",
   "image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm",
   "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

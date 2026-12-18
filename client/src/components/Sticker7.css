@@ -1,0 +1,8 @@
+dialog.mc7-editor[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-height:90vh;max-height:90dvh;overscroll-behavior:contain}
+.mc7-editor canvas:not([hidden]){display:block;width:min(100%,230px,32vh);height:auto;margin:auto;background:repeating-conic-gradient(#dce2e5 0 25%,#f7f8fa 0 50%) 0/20px 20px;border-radius:14px}
+.mc7-editor fieldset{display:grid;min-width:0;gap:8px;border:0;padding:0;margin:0}
+.mc7-editor legend{padding:0 0 8px;font-weight:600}
+.mc7-editor input[type=range]{padding:0;min-height:28px;accent-color:#078675}
+.mc7-editor button.mc7-add{background:#056859;color:white}
+.mc7-editor button:disabled{opacity:.55}
+.mc7-editor footer{position:sticky;bottom:0;background:var(--nc-surface,#fff);padding:6px 0}

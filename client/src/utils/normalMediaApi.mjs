@@ -2,6 +2,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const types = new Map([
   ["image/jpeg", "image"], ["image/png", "image"], ["image/webp", "image"], ["image/gif", "image"],
   ["video/mp4", "video"], ["video/webm", "video"], ["application/pdf", "document"],
+  ["audio/mpeg", "audio"], ["audio/mp3", "audio"], ["audio/wav", "audio"], ["audio/x-wav", "audio"],
   ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "document"],
   ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "document"],
 ]);
@@ -10,7 +11,7 @@ export function validateNormalFile(file) {
   if (!(file instanceof Blob) || typeof file.name !== "string" || !file.name || file.size < 1 || file.size > MAX_BYTES)
     throw Error("Select a file up to 10 MB");
   const kind = types.get(file.type.split(";")[0].trim().toLowerCase());
-  if (!kind) throw Error("Choose a supported photo, video, PDF, DOCX or XLSX file");
+  if (!kind) throw Error("Choose a photo, video, MP3, WAV, PDF, DOCX or XLSX file");
   return kind;
 }
 const id = value => typeof value === "object" && value !== null ? String(value._id || value.id || "") : String(value || "");

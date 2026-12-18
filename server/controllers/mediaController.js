@@ -98,7 +98,18 @@ const sendMediaMessage = async (req, res) => {
     } = uploaded;
 
     // Voice and ordinary media remain separate explicit modes.
-    if (isVoice ? messageType !== "audio" : !["image", "video", "document"].includes(messageType)) {
+    const audioKind = mime => {
+      const type = String(mime || "").split(";")[0].trim().toLowerCase();
+      if (["audio/mpeg","audio/mp3"].includes(type)) return "mp3";
+      if (["audio/wav","audio/x-wav","audio/vnd.wave"].includes(type)) return "wav";
+      return null;
+    };
+    const incomingAudio = audioKind(req.file.mimetype);
+    const detectedAudio = audioKind(attachment?.mimeType);
+    const ordinaryAllowed = incomingAudio
+      ? messageType === "audio" && detectedAudio === incomingAudio
+      : ["image", "video", "document"].includes(messageType);
+    if (isVoice ? messageType !== "audio" : !ordinaryAllowed) {
       const error = new Error(
         "Unsupported media type"
       );

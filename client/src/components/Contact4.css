@@ -1,0 +1,13 @@
+.mc-normal-chat .mc-aa-file.mc4-trigger{font:inherit;text-align:start;width:100%;box-shadow:none}
+.mc-normal-chat .mc4-trigger .mc-aa-icon{background:#d8edff}
+dialog.mc4-dialog{box-sizing:border-box;width:min(380px,94vw);max-height:90dvh;overflow:auto;padding:20px;margin:auto;border:1px solid var(--nc-border,#ddd);border-radius:20px;background:var(--nc-surface,white);color:var(--nc-text,#13201d)}
+dialog.mc4-dialog::backdrop{background:#071b2080}
+.mc4-dialog form,.mc4-dialog label,.mc4-card{display:grid;gap:12px;min-width:0}
+.mc4-dialog label{gap:5px;font-size:14px}
+.mc4-dialog input,.mc4-dialog button,.mc4-dialog output{box-sizing:border-box;font:inherit;border-radius:10px;border:1px solid var(--nc-border,#ddd);padding:10px;background:var(--nc-panel,#f2f6f6);color:inherit;overflow-wrap:anywhere}
+.mc4-dialog input{width:100%;font-size:16px;min-width:0}
+.mc4-dialog footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.mc4-dialog button[type=submit]{background:#067264;color:white}
+.mc4-card{gap:4px;padding:6px 10px;border-inline-start:3px solid #149981;overflow-wrap:anywhere}
+.mc4-card a{color:inherit;text-decoration:underline;justify-self:start}
+.mc4-card small{font-size:11px}

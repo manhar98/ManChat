@@ -18,6 +18,7 @@ const messageSchema = new mongoose.Schema(
       trim: true,
       maxlength: 5000,
     },
+    poll5: { type: mongoose.Schema.Types.Mixed, select: false },
     isRead: { type: Boolean, default: false },
     readAt: { type: Date, default: null },
     status: {

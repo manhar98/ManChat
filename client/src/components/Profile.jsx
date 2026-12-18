@@ -11,6 +11,7 @@ import SavedMessages from "./SavedMessages.jsx";
 import ManChatNavigation from "./ManChatNavigation.jsx";
 import ManChatInvite from "./ManChatInvite.jsx";
 import ManChatLinkText from "./ManChatLinkText.jsx";
+import { PollOrText } from "./Poll5.jsx";
 import "./Reaction.css";
 import "./EditMessage.css";
 import "./StarredMessages.css";
@@ -2210,7 +2211,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
                   <div className="mc-normal-bubble">
                     {!item.isDeletedForEveryone && item.isForwarded && <small className="mc-normal-forwarded">↪ Forwarded</small>}
                     {!item.isDeletedForEveryone && item.replyTo && typeof item.replyTo === "object" && <blockquote className="mc-normal-reply">{item.replyTo.isDeletedForEveryone ? "This message was deleted" : String(item.replyTo.text || "Message").slice(0,160)}</blockquote>}
-                    {(item.isDeletedForEveryone || item.text) && <p className="mc-normal-text">{item.isDeletedForEveryone ? "This message was deleted" : <ManChatLinkText text={item.text} />}</p>}
+                    {(item.isDeletedForEveryone || item.text) && <p className="mc-normal-text">{item.isDeletedForEveryone ? "This message was deleted" : <PollOrText item={item} api={API_URL} auth={token()} socket={callSocket} allowed={blockReady && !selectedBlocked} />}</p>}
                     {!item.isDeletedForEveryone && item.attachment && <MediaMessage item={item} authToken={token()} searchWord="" />}
                     <div className="mc-normal-meta">
                       {item.isEdited && !item.isDeletedForEveryone && <span>Edited</span>}

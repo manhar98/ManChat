@@ -7,6 +7,7 @@ import {
 import { sendNormalVoice } from "../utils/normalVoiceApi.mjs";
 import { createVoiceRecorder } from "../utils/normalVoiceRecorder.mjs";
 import "./NormalChatPanel.css";
+import AdvancedAttachmentMenu from "./AdvancedAttachmentMenu.jsx";
 
 function MediaPreview({ file }) {
   const mediaRef = useRef(null);
@@ -64,7 +65,7 @@ function MediaPreview({ file }) {
   );
 }
 
-function VoicePreview({ file }) {
+function VoicePreview({ file, label = "Voice message preview" }) {
   const audio = useRef(null);
   useEffect(() => {
     const el = audio.current;
@@ -83,7 +84,7 @@ function VoicePreview({ file }) {
       ref={audio}
       controls
       preload="metadata"
-      aria-label="Voice message preview"
+      aria-label={label} style={{maxWidth:"100%"}}
     />
   );
 }
@@ -338,7 +339,9 @@ export default function NormalChatPanel({
                 </button>
               </div>
 
-              <MediaPreview file={file} />
+              {file.type.toLowerCase().startsWith("audio/") ? (
+                <div className="mc-media-preview"><VoicePreview file={file} label="Audio file preview" /></div>
+              ) : <MediaPreview file={file} />}
 
               <div className="mc-preview-info">
                 <div className="mc-preview-file-details">
@@ -398,54 +401,7 @@ export default function NormalChatPanel({
             !recording &&
             !voice &&
             !replyTo && (
-              <div className="mc-attachment-menu">
-                {[
-                  {
-                    name: "Gallery",
-                    icon: "🖼️",
-                    color: "#9333ea",
-                    accept: "image/jpeg,image/png,image/webp,image/gif",
-                  },
-                  {
-                    name: "Camera",
-                    icon: "📷",
-                    color: "#ec4899",
-                    accept: "image/*",
-                    capture: "environment",
-                  },
-                  {
-                    name: "Document",
-                    icon: "📄",
-                    color: "#6366f1",
-                    accept: ".pdf,.docx,.xlsx",
-                  },
-                  {
-                    name: "Video",
-                    icon: "🎥",
-                    color: "#0891b2",
-                    accept: "video/mp4,video/webm",
-                  },
-                ].map((option) => (
-                  <label key={option.name} className="mc-attachment-option">
-                    <span
-                      className="mc-attachment-icon"
-                      style={{ backgroundColor: option.color }}
-                    >
-                      {option.icon}
-                    </span>
-
-                    <span>{option.name}</span>
-
-                    <input
-                      type="file"
-                      aria-label={option.name}
-                      accept={option.accept}
-                      capture={option.capture}
-                      onChange={chooseFile}
-                    />
-                  </label>
-                ))}
-              </div>
+              <AdvancedAttachmentMenu contactBlocked={Boolean(file || text)} onContactDraft={value=>{if(!file && !text){setText(value);setAttachmentOpen(false);}}} onChoose={chooseFile} onClose={()=>setAttachmentOpen(false)} />
             )}
           <form className="mc-normal-composer" onSubmit={submit}>
             <button

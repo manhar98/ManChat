@@ -1,0 +1,6 @@
+dialog.mc8-dialog[open]{max-height:90vh;max-height:90dvh;overscroll-behavior:contain;overflow-wrap:anywhere}
+.mc8-dialog form{grid-template-columns:minmax(0,1fr)}
+.mc8-dialog a{color:inherit;text-decoration:underline;text-underline-offset:3px;padding-block:6px}
+.mc8-dialog button{min-height:44px;cursor:pointer}
+.mc8-dialog button:disabled{opacity:.55;cursor:default}
+.mc8-dialog small{line-height:1.45}

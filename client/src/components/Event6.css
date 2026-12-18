@@ -1,0 +1,7 @@
+.mc6-dialog form{grid-template-columns:minmax(0,1fr)}
+.mc6-dialog input{max-width:100%}
+.mc6-dialog [role=alert]{color:inherit;border-inline-start:3px solid #dc5656;padding-inline-start:8px}
+.mc6-card{display:grid;gap:5px;grid-template-columns:minmax(0,1fr);border-inline-start:3px solid #149981;padding:6px 10px;overflow-wrap:anywhere;font-size:.94em}
+.mc6-card strong{font-size:1.1em;margin-bottom:4px}
+.mc6-card small{opacity:.82}
+.mc-normal-chat .mc6-card button{background:#066b5e;color:white;border:none;border-radius:12px;margin-top:6px;min-height:44px;width:auto;height:auto;padding:8px 12px;font:inherit;white-space:normal;cursor:pointer}
