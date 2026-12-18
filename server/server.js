@@ -75,7 +75,7 @@ app.use(apiSecurity.parserError);
 apiSecurity.installAfterParsing(app);
 app.use("/api/push", require("./routes/pushRoutes"));
 app.use("/api/keys", require("./routes/keyDirectoryRoutes"));
-app.use("/api/admin", require("./routes/adminRoutes"));
+app.use("/api/admin", apiSecurity.limiter({ limit: 120, windowMs: 60000 }), require("./routes/adminRoutes"));
 app.use("/api/reports", require("./routes/reportRoutes"));
 app.use("/api/auth", authRoutes);
 app.use("/api/matrix-account", require("./routes/matrixAccountRoutes"));

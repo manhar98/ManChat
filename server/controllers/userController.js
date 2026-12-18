@@ -21,14 +21,32 @@ const searchUsers = async (req, res) => {
       });
     }
 
-    const searchValue = search
-      .trim()
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const trimmed = search.trim();
+    const isExactPhone = /^\d{10}$/.test(trimmed);
+
+    if (!isExactPhone && trimmed.length < 3) {
+      return res.status(200).json({
+        success: true,
+        count: 0,
+        users: [],
+      });
+    }
+
+    const searchValue = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     const currentUserId = req.user._id;
 
     const blockedIds =
       await getBlockedContactIds(currentUserId);
+
+    const matchCondition = isExactPhone
+      ? { phone: trimmed }
+      : {
+          name: {
+            $regex: searchValue,
+            $options: "i",
+          },
+        };
 
     const users = await User.find({
       _id: { $ne: currentUserId },
@@ -37,19 +55,7 @@ const searchUsers = async (req, res) => {
 
       isPhoneVerified: true,
 
-      $or: [
-        {
-          name: {
-            $regex: searchValue,
-            $options: "i",
-          },
-        },
-        {
-          phone: {
-            $regex: searchValue,
-          },
-        },
-      ],
+      ...matchCondition,
     })
       .select(
         "name phone profilePicture about isOnline lastSeen"
@@ -62,6 +68,7 @@ const searchUsers = async (req, res) => {
     const safeUsers = users.map((contact) => {
       const data = {
         ...contact,
+        phone: isExactPhone && contact.phone === trimmed ? contact.phone : "",
 
         isOnline: onlineUsers
           ? onlineUsers.has(String(contact._id))

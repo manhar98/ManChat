@@ -3,6 +3,7 @@ const Group = require("../models/Group");
 const GroupMessage = require("../models/GroupMessage");
 const cloudinary = require("../config/cloudinary");
 const uploadMedia = require("../utils/uploadMedia");
+const { readBoundedMedia } = require("../utils/fetchCloudinaryMedia");
 
 // CHECK GROUP SEND PERMISSION
 const getSendFilter = (groupId, userId) => ({
@@ -372,9 +373,7 @@ const getGroupMedia = async (req, res) => {
       );
     }
 
-    const buffer = Buffer.from(
-      await response.arrayBuffer()
-    );
+    const buffer = await readBoundedMedia(response, 10 * 1024 * 1024);
 
     // Security Headers
     res.setHeader(
@@ -385,6 +384,11 @@ const getGroupMedia = async (req, res) => {
     res.setHeader(
       "X-Content-Type-Options",
       "nosniff"
+    );
+
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'none'; sandbox"
     );
 
     // Document Download
@@ -410,11 +414,11 @@ const getGroupMedia = async (req, res) => {
     return res.send(buffer);
 
   } catch (error) {
-    console.error("Get Group Media Error:", error);
+    console.error("Get Group Media Error:", error?.message || "UnknownError");
 
-    return res.status(500).json({
+    return res.status(error?.statusCode === 502 ? 502 : 500).json({
       success: false,
-      message: "Failed to load group media",
+      message: error?.statusCode === 502 ? "Media exceeds download limit" : "Failed to load group media",
     });
   }
 };

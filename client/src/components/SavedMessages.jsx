@@ -132,19 +132,24 @@ export default function SavedMessages({ onClose, currentUserId }) {
   useEffect(() => {
     const controller = new AbortController();
 
-    refresh(controller.signal)
-      .catch(err => {
-        if (!controller.signal.aborted) {
-          setError(err.message);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      });
+    const timer = setTimeout(() => {
+      refresh(controller.signal)
+        .catch(err => {
+          if (!controller.signal.aborted) {
+            setError(err.message);
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setLoading(false);
+          }
+        });
+    }, 0);
 
-    return () => controller.abort();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [refresh]);
 
   async function run(action) {
@@ -753,70 +758,4 @@ export default function SavedMessages({ onClose, currentUserId }) {
       </section>
     </dialog>
   );
-}
-
-
-// PRIVATE MEDIA PREVIEW
-export async function getSavedMediaPreview(id, signal) {
-  const token = localStorage.getItem("token");
-
-  if (!token) {
-    throw new Error("Please login again");
-  }
-
-  const response = await fetch(
-    `${BASE}/media/${validId(id)}`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      cache: "no-store",
-      signal,
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error("Could not load private media");
-  }
-
-  const type = (
-    response.headers.get("content-type") || ""
-  ).split(";")[0].toLowerCase();
-
-  const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "image/gif",
-    "video/mp4",
-    "video/webm",
-    "audio/mpeg",
-    "audio/mp3",
-    "audio/wav",
-    "audio/x-wav",
-    "audio/webm",
-  ];
-
-  if (!allowedTypes.includes(type)) {
-    await response.body?.cancel();
-
-    throw new Error(
-      "Preview not supported. Download this file instead."
-    );
-  }
-
-  const blob = await response.blob();
-
-  if (blob.size > 10 * 1024 * 1024) {
-    throw new Error("Preview file exceeds size limit");
-  }
-
-  if (
-    signal?.aborted ||
-    localStorage.getItem("token") !== token
-  ) {
-    throw new Error("Session changed");
-  }
-
-  return blob;
 }

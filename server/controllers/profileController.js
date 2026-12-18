@@ -46,7 +46,7 @@ const uploadProfilePhoto = async (req, res) => {
       try {
         await cloudinary.uploader.destroy(oldPublicId);
       } catch (error) {
-        console.log("Old image deletion failed:", error.message);
+        console.error("Old image deletion failed:", error?.name || "UnknownError");
       }
     }
 
@@ -58,13 +58,11 @@ const uploadProfilePhoto = async (req, res) => {
     });
 
   } catch (error) {
-    console.log("PROFILE PHOTO UPLOAD ERROR:");
-    console.dir(error, { depth: 5 });
+    console.error("PROFILE PHOTO UPLOAD ERROR:", error?.name || "UnknownError");
 
     return res.status(500).json({
       success: false,
-      message: error.message || "Profile photo upload failed",
-      http_code: error.http_code || null,
+      message: "Profile photo upload failed",
     });
   }
 };
@@ -106,11 +104,11 @@ const deleteProfilePhoto = async (req, res) => {
     });
 
   } catch (error) {
-    console.log("PROFILE PHOTO DELETE ERROR:", error);
+    console.error("PROFILE PHOTO DELETE ERROR:", error?.name || "UnknownError");
 
     return res.status(500).json({
       success: false,
-      message: error.message || "Profile photo delete failed",
+      message: "Profile photo delete failed",
     });
   }
 };

@@ -42,8 +42,10 @@ function Ballot({id,source,question,options,api,auth,socket,allowed}){
  const root=useRef(null),actions=useRef(null);
  const [state,setState]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{
-   setState(null);setError('');setBusy(false);
-   if(!allowed||!auth)return;
+   if(!allowed||!auth){
+     const t=setTimeout(()=>{setState(null);setError('');setBusy(false);},0);
+     return ()=>clearTimeout(t);
+   }
    let active=true,visible=false,running=false,dirty=false;
    const cancel=new AbortController();
    async function load(choice){

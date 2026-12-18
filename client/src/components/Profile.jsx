@@ -450,7 +450,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
   }, [currentUserId]);
 
   // Reload the active contact using the existing privacy-filtered search endpoint.
-  const selectedContactQuery = selectedUser?.phone || selectedUser?.name || "";
+  const selectedContactQuery = (/^\d{10}$/.test(selectedUser?.phone || "") ? selectedUser.phone : "") || selectedUser?.name || "";
   useEffect(() => {
     const id = getId(selectedUser?._id);
     const query = selectedContactQuery;
@@ -494,13 +494,13 @@ const Profile = ({ user, onLogout, notificationControl }) => {
   }, [selectedBlocked, selectedUser?._id, cancelRecording]);
 
   // Private mute settings, shared by the UI and incoming-message handler.
-  const applyMuteList = (chats) => {
+  const applyMuteList = useCallback((chats) => {
     muteRef.current = { ready: true, chats };
     setMutedChats(chats);
     setMuteReady(true);
     setMuteClock(Date.now());
     setMuteError("");
-  };
+  }, []);
 
   const fetchMutedChats = async () => {
     const authToken = token();

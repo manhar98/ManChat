@@ -324,10 +324,48 @@ const getMedia = async (req, res) => {
       );
     }
 
-    // Convert Response To Buffer
-    const buffer = Buffer.from(
-      await response.arrayBuffer()
-    );
+    const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
+    const declaredSize = Number(response.headers?.get?.("content-length"));
+    if (Number.isFinite(declaredSize) && declaredSize > MAX_MEDIA_BYTES) {
+      await response.body?.cancel?.();
+      return res.status(502).json({
+        success: false,
+        message: "Media exceeds download limit",
+      });
+    }
+
+    let buffer;
+    if (response.body?.getReader) {
+      const reader = response.body.getReader();
+      const chunks = [];
+      let total = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > MAX_MEDIA_BYTES) {
+            await reader.cancel();
+            return res.status(502).json({
+              success: false,
+              message: "Media exceeds download limit",
+            });
+          }
+          chunks.push(Buffer.from(value));
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      buffer = Buffer.concat(chunks, total);
+    } else {
+      buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.byteLength > MAX_MEDIA_BYTES) {
+        return res.status(502).json({
+          success: false,
+          message: "Media exceeds download limit",
+        });
+      }
+    }
 
     // ======================================
     // SECURITY HEADERS
@@ -341,6 +379,11 @@ const getMedia = async (req, res) => {
     res.setHeader(
       "X-Content-Type-Options",
       "nosniff"
+    );
+
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'none'; sandbox"
     );
 
     // Document Download

@@ -228,6 +228,7 @@ const getStatusMedia = wrap(async (req, res) => {
   res.setHeader('Content-Type', mime);
   res.setHeader('Content-Disposition', 'inline');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   return res.send(Buffer.concat(chunks, size));
 });
 

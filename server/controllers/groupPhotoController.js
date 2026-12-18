@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Group = require("../models/Group");
 const cloudinary = require("../config/cloudinary");
 const uploadMedia = require("../utils/uploadMedia");
+const { readBoundedMedia } = require("../utils/fetchCloudinaryMedia");
 
 // MAXIMUM GROUP PHOTO SIZE: 5 MB
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
@@ -285,9 +286,7 @@ const getGroupPhoto = async (req, res) => {
       throw new Error("Invalid photo content");
     }
 
-    const buffer = Buffer.from(
-      await response.arrayBuffer()
-    );
+    const buffer = await readBoundedMedia(response, MAX_PHOTO_SIZE);
 
     res.setHeader(
       "Cache-Control",
@@ -299,16 +298,21 @@ const getGroupPhoto = async (req, res) => {
       "nosniff"
     );
 
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'none'; sandbox"
+    );
+
     res.setHeader("Content-Type", mimeType);
 
     return res.send(buffer);
 
   } catch (error) {
-    console.error("Get Group Photo Error:", error);
+    console.error("Get Group Photo Error:", error?.message || "UnknownError");
 
-    return res.status(500).json({
+    return res.status(error?.statusCode === 502 ? 502 : 500).json({
       success: false,
-      message: "Failed to load group photo",
+      message: error?.statusCode === 502 ? "Photo exceeds download limit" : "Failed to load group photo",
     });
   }
 };

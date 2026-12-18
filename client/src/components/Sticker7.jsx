@@ -22,7 +22,7 @@ export function StickerPicker({blocked,onChoose}){
  useLayoutEffect(()=>{
    if(!ready)return;
    try{drawSticker(canvas.current,bitmap.current,edit)}
-   catch{setReady(false);setError('Cannot draw this image. Try a smaller JPG.')}
+   catch{queueMicrotask(()=>{setReady(false);setError('Cannot draw this image. Try a smaller JPG.');})}
  },[ready,edit]);
  async function choose(e){
    const file=e.target.files?.[0];

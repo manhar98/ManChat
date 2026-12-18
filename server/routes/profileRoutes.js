@@ -2,8 +2,11 @@ const express = require("express");
 const router = express.Router();
 
 const protect = require("../middleware/authMiddleware");
+const { limiter } = require("../middleware/apiSecurity");
 const upload = require("../middleware/uploadMiddleware");
 const { validateUpload } = require("../utils/validateUpload");
+const uploadPhotoLimit = limiter({ limit: 5, windowMs: 60000, key: req => String(req.user._id) });
+const deletePhotoLimit = limiter({ limit: 10, windowMs: 60000, key: req => String(req.user._id) });
 const parsePhoto = upload.single("photo");
 function securePhoto(req,res,next) {
   parsePhoto(req,res,async error => {
@@ -22,6 +25,7 @@ const {
 router.put(
   "/upload-photo",
   protect,
+  uploadPhotoLimit,
   securePhoto,
   uploadProfilePhoto
 );
@@ -30,6 +34,7 @@ router.put(
 router.delete(
   "/delete-photo",
   protect,
+  deletePhotoLimit,
   deleteProfilePhoto
 );
 

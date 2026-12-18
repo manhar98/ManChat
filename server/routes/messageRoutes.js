@@ -91,6 +91,7 @@ const normalVoiceGuard = createNormalMediaGuard({
   isEitherBlocked, voice: true,
 });
 const normalMediaLimit = limiter({ limit: 10, windowMs: 60000, key: req => String(req.user._id) });
+const messageSearchLimit = limiter({ limit: 30, windowMs: 60000, key: req => String(req.user._id) });
 // Rate limit before parsing the upload; validate contact and mode before Cloudinary.
 router.post("/normal/send-media", protect, normalMediaLimit, mediaUpload, normalMediaGuard, sendMediaMessage);
 router.post("/normal/send-voice", protect, normalMediaLimit, mediaUpload, normalVoiceGuard, sendMediaMessage);
@@ -146,10 +147,11 @@ router.patch("/block/:userId", protect, toggleBlockUser);
 router.get(
   "/search/:userId/context/:messageId",
   protect,
+  messageSearchLimit,
   getSearchContext
 );
 
-router.get("/search/:userId", protect, searchMessages);
+router.get("/search/:userId", protect, messageSearchLimit, searchMessages);
 
 // MESSAGE STATUS
 router.patch("/delivered", protect, markDelivered);

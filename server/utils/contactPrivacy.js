@@ -39,6 +39,7 @@ const hidePrivateContactInfo = (contact, blockedIds) => {
 
   if (blockedIds.has(String(data._id))) {
     data.profilePicture = "";
+    data.phone = "";
     data.isOnline = false;
     data.lastSeen = null;
     data.about = "";

@@ -24,4 +24,39 @@ async function fetchCloudinaryMedia(attachment, previewSize = 0) {
   }
   return fetch(cloudinary.url(attachment.publicId, options), {redirect:'error',signal:AbortSignal.timeout(30000)});
 }
+
+async function readBoundedMedia(response, maxBytes = 10 * 1024 * 1024) {
+  const declared = Number(response.headers?.get?.('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel?.();
+    throw Object.assign(new Error('Media exceeds download limit'), { statusCode: 502 });
+  }
+  if (!response.body?.getReader) {
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.byteLength > maxBytes) {
+      throw Object.assign(new Error('Media exceeds download limit'), { statusCode: 502 });
+    }
+    return buffer;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw Object.assign(new Error('Media exceeds download limit'), { statusCode: 502 });
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, total);
+}
+
+fetchCloudinaryMedia.readBoundedMedia = readBoundedMedia;
 module.exports = fetchCloudinaryMedia;

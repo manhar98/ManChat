@@ -18,6 +18,8 @@ const groupMediaAccess = createGroupMediaAccess(Group);
 const groupMediaGuard = createGroupMediaGuard(false);
 const groupVoiceGuard = createGroupMediaGuard(true);
 const normalGroupLimit = limiter({limit:60,windowMs:60000,key:req=>String(req.user._id)});
+const groupCreateLimit = limiter({limit:10,windowMs:60000,key:req=>String(req.user._id)});
+const groupAdminLimit = limiter({limit:20,windowMs:60000,key:req=>String(req.user._id)});
 const normalGroupSendGuard = createNormalGroupGuard("send");
 const normalGroupEditGuard = createNormalGroupGuard("edit");
 const normalGroupReactionGuard = createNormalGroupGuard("reaction");
@@ -47,12 +49,13 @@ const {
 } = require("../controllers/groupController");
 
 // CREATE GROUP
-router.post("/create", protect, createGroup);
+router.post("/create", protect, groupCreateLimit, createGroup);
 
 // GET MY GROUPS
 router.get("/", protect, getMyGroups);
 
 // ADD GROUP MEMBERS
+router.post("/:groupId/members", protect, groupAdminLimit);
 router.post("/:groupId/members", protect, addGroupMembers);
 
 // REMOVE GROUP MEMBER
@@ -87,6 +90,7 @@ router.patch(
 router.post(
   "/:groupId/photo",
   protect,
+  groupAdminLimit,
   mediaUpload,
   uploadGroupPhoto
 );

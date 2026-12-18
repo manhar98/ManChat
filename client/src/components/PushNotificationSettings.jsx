@@ -15,8 +15,8 @@ async function request(path='',body){const token=localStorage.getItem('token');i
 export default function PushNotificationSettings({busy,onBusy,accountId,renderExtraSettings}){
  const [notice,setNotice]=useState(''),[open,setOpen]=useState(false),[settings,setSettings]=useState(null),[groups,setGroups]=useState([]),[loading,setLoading]=useState(false);
  const [menu,setMenu]=useState(false); const dialog=useRef(null); const titleId=useId();
- useEffect(()=>{if(menu && !dialog.current?.open)dialog.current?.showModal();},[menu]);
- function closeMenu(){dialog.current?.close();setMenu(false);setOpen(false);}
+ useEffect(()=>{const el=dialog.current;if(!el)return;if(menu && !el.open)el.showModal();else if(!menu && el.open)el.close();},[menu]);
+ function closeMenu(){setMenu(false);setOpen(false);}
  useEffect(()=>{if(!open)return;let active=true;request().then(data=>{if(active){setSettings(data.settings);setGroups(data.groups);}}).catch(e=>{if(active)setNotice(e.message);});return()=>{active=false;};},[open]);
  async function run(fn){onBusy(true);setLoading(true);setNotice('');try{await fn();}catch(e){setNotice(e.message);}finally{setLoading(false);onBusy(false);}}
  function diagnostics(send){return run(async()=>{const state=await inspectPush();const summary=`HTTPS/localhost: ${state.secure?'yes':'no'} | Permission: ${state.permission} | Worker: ${state.worker} | Subscription: ${state.subscription?'yes':'no'}`;try{const result=await checkPush(localStorage.getItem('token'),send);setNotice(`${summary} | ${result}`);}catch(e){setNotice(`${summary} | ${e.message}`);}});}

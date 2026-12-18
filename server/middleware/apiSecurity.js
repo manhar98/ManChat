@@ -70,6 +70,9 @@ function parserError(err, req, res, next) {
 function install(app, origin) {
   app.disable('x-powered-by');
   app.use((req, res, next) => {
+    res.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+    res.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('X-Frame-Options', 'DENY');
     res.set('Referrer-Policy', 'no-referrer');

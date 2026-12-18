@@ -266,6 +266,8 @@ async function serveSavedMedia(req, res, download) {
 
     res.setHeader("X-Content-Type-Options", "nosniff");
 
+    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+
     const fileName = attachment.fileName || "saved-file";
 
     const safeInline = inlineTypes.has(attachment.mimeType);
