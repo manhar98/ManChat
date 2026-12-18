@@ -119,6 +119,7 @@ router.get("/media/:messageId", protect, getMedia);
 router.post("/forward", protect, rejectLegacyWrite);
 
 // RECENT CHATS
+require("../services/personalChatActions").mount(router,protect,limiter,Message,User);
 router.get("/recent", protect, getRecentChats);
 
 // STARRED MESSAGES

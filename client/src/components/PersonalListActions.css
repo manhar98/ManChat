@@ -1,0 +1,21 @@
+dialog.mc-personal{color-scheme:light dark;width:min(390px,93vw);max-height:82vh;max-height:82dvh;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;border:1px solid #839a9b66;border-radius:22px;padding:16px;color:CanvasText;background:Canvas;margin:auto;box-shadow:0 14px 60px #001b2440;overflow-wrap:anywhere}
+dialog.mc-personal::backdrop{background:#071c2580}
+.mc-personal header,.mc-personal .mp-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mc-personal header{font-size:19px;margin-bottom:12px}
+.mc-personal section{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.mc-personal button,.mc-personal input{min-width:0;min-height:44px;min-width:44px;border:1px solid #82989955;background:transparent;color:inherit;border-radius:12px;padding:10px;font:inherit;text-align:start;overflow-wrap:anywhere}
+.mc-personal button{cursor:pointer}
+.mc-personal button:hover{background:#0a98851a}
+.mc-personal button:disabled{opacity:.6}
+.mc-personal button.mp-danger{color:#fff;background:#b32635}
+.mc-personal small{display:block;line-height:1.45;opacity:.83}
+.mc-personal p{margin:4px 0;line-height:1.5}
+.mc-personal .mp-row button:first-child{flex:1;min-width:0}
+.mc-personal header button,.mc-personal .mp-row button:last-child{text-align:center;font-size:20px}
+.users-list .pinned-chat-row>.mp-more,.sidebar-header button.mp-book{align-self:center;flex:0 0 auto;background:transparent;border:0;color:inherit;cursor:pointer;min-height:44px;min-width:38px;font-size:20px;padding:4px}
+.sidebar-header button.mp-book{font-size:13px;color:#fff;border:1px solid #ffffff66;padding:6px 9px;border-radius:12px;margin-inline-start:auto}
+.users-list .pinned-chat-row>.user-item{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+@media(max-width:600px){
+ .users-list .pinned-chat-row:is(:has(.mp-more))>:is(.chat-pin-button,.chat-archive-button,.chat-mute-button){margin-inline:0;flex:0 0 32px;min-width:32px;width:32px;padding:0}
+ dialog.mc-personal{margin:auto auto max(8px,env(safe-area-inset-bottom));width:calc(100vw - 16px)}
+}

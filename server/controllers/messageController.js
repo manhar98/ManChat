@@ -423,7 +423,9 @@ const getRecentChats = async (req, res) => {
     const onlineUsers = req.app.get("onlineUsers");
     const blockedIds = await getBlockedContactIds(currentUserId);
 
-    const recentChats = chats.map((chat) =>
+    const {rows,contacts} = await require("../services/personalChatActions").expand(chats,currentUserId,User);
+    res.set("Cache-Control","private, no-store");
+    const recentChats = rows.map((chat) =>
       hidePrivateContactInfo(
         {
           ...chat,
@@ -436,6 +438,7 @@ const getRecentChats = async (req, res) => {
     return res.status(200).json({
       success: true,
       totalChats: recentChats.length,
+      contacts,
       chats: recentChats,
     });
   } catch (error) {

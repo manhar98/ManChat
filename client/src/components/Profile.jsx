@@ -1,3 +1,4 @@
+import {PersonalListDialog,usePersonalMenu} from "./PersonalListActions.jsx";
 import ActualEncryptedChat from "./ActualEncryptedChat.jsx";
 import NormalChatPanel from "./NormalChatPanel.jsx";
 import NormalMessageActions from "./NormalMessageActions.jsx";
@@ -171,6 +172,10 @@ const Profile = ({ user, onLogout, notificationControl }) => {
   const [search, setSearch] = useState("");
   const [users, setUsers] = useState([]);
   const [recentChats, setRecentChats] = useState([]);
+  const personalMenu=usePersonalMenu();
+  const [personalBook,setPersonalBook]=useState(null);
+  const myContacts=personalBook?.owner===currentUserId?personalBook.rows:null;
+  const [personalNotice,setPersonalNotice]=useState("");
   const [pinnedChats, setPinnedChats] = useState([]);
   const [pinsLoading, setPinsLoading] = useState(true);
   const [pinsReady, setPinsReady] = useState(false);
@@ -998,6 +1003,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
         const data = await response.json();
         if (!response.ok || !Array.isArray(data.chats)) throw new Error(data.message || "Could not load recent chats");
         if (!valid()) return;
+        setPersonalBook(Array.isArray(data.contacts)?{owner:currentUserId,rows:data.contacts}:null);
         setRecentChats(data.chats.map(item => ({ ...item,
           isOnline: socketRef.current?.connected ? onlineUsersRef.current.has(getId(item._id)) : Boolean(item.isOnline),
         })));
@@ -1579,6 +1585,36 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     setShowSelectedProfile(false);
   };
 
+  function refreshPersonal({peer,action}) {
+    const id=String(peer);
+    recentRequest.current++;
+    recentWork.current.controller?.abort();
+    if(action==="delete"||action==="clear"){
+      if(activeChatIdRef.current===id){handleSelectUser(null);setMessagesLoading(false);}
+      setRecentChats(rows=>action==="delete"?rows.filter(c=>getId(c._id)!==id):
+        rows.map(c=>getId(c._id)===id?{...c,lastMessage:"",lastMessageTime:null,lastMessageSender:null,unreadCount:0}:c));
+      setStarredMessages([]);setStarRevision(n=>n+1);
+      if(action==="delete"){
+        setPinnedChats(rows=>rows.filter(c=>getId(c.user)!==id));
+        setArchivedChats(rows=>rows.filter(c=>getId(c.user)!==id));
+        fetchPinnedChats();fetchArchivedChats();
+      }
+    }
+    setPersonalBook(null);
+    fetchRecentChats();
+  }
+  useEffect(()=>{
+    if(!callSocket)return;
+    const onChange=event=>actionsRef.current.refreshPersonal?.(event);
+    callSocket.on("personal_list_changed",onChange);
+    return ()=>callSocket.off("personal_list_changed",onChange);
+  },[callSocket,currentUserId]);
+  useEffect(()=>{
+    if(!personalNotice)return;
+    const timer=setTimeout(()=>setPersonalNotice(""),3500);
+    return ()=>clearTimeout(timer);
+  },[personalNotice]);
+
   // Select profile photo
   const handlePhotoChange = (event) => {
     const file = event.target.files?.[0];
@@ -1723,6 +1759,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
 
   useEffect(() => {
     actionsRef.current = {
+      refreshPersonal,
       cancelRecording,
       fetchBlockedContacts,
       fetchMutedChats,
@@ -1903,9 +1940,13 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     />
   )}
 
+  {personalMenu.view&&<PersonalListDialog key={currentUserId} menu={personalMenu} api={API_URL} token={token}
+    contacts={myContacts} recent={recentChats} select={c=>handleSelectUser(recentById.get(getId(c._id)) || c)}
+    onChanged={event=>{refreshPersonal(event);setPersonalNotice(({clear:"Chat cleared for you",delete:"Chat deleted for you",remove:"Contact removed",add:"Contact saved"})[event.action])}}/>}
   <aside className="sidebar">
         <div className="sidebar-header">
           <div className="mc-header-brand"><h2>Man Chat</h2></div>
+          <button className="mp-book" type="button" disabled={!myContacts} onClick={()=>personalMenu.setView({book:true})}>My Contacts</button>
         </div>
 
         <div className="search-container">
@@ -1926,6 +1967,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
         </div>
 
         <div className="users-list">
+          {personalNotice&&<p role="status">{personalNotice}</p>}
 
     {!showArchived && !search.trim() && (
       <button
@@ -2006,6 +2048,7 @@ const Profile = ({ user, onLogout, notificationControl }) => {
                 selectedUser?._id === item._id ? "active-user" : ""
               }`}
               disabled={Boolean(item.archiveDetailsMissing)}
+              {...personalMenu.gestures(item)}
               onClick={() => handleSelectUser(item)}
             >
               <div className="user-avatar">
@@ -2062,6 +2105,8 @@ const Profile = ({ user, onLogout, notificationControl }) => {
                 )}
               </div>
             </button>
+            <button className="mp-more" type="button" aria-label={"Chat options for "+item.name}
+             onClick={()=>personalMenu.open(item)}>⋯</button>
             {!showArchived && !search.trim() && (
               <button
                 type="button"
