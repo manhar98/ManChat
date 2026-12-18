@@ -1940,7 +1940,14 @@ const Profile = ({ user, onLogout, notificationControl }) => {
     />
   )}
 
-  {personalMenu.view&&<PersonalListDialog key={currentUserId} menu={personalMenu} api={API_URL} token={token}
+  {personalMenu.view&&<PersonalListDialog key={currentUserId} menu={personalMenu}
+    tools={{
+      pin:togglePinChat,archive:toggleArchiveChat,mute:openMuteSettings,
+      archived:archivedIds,pinned:pinOrder,muted:activeMuteById,
+      pinBusy:!pinsReady||!archiveReady||pinsLoading||archiveLoading||Boolean(pinPending||archivePending),
+      archiveBusy:!archiveReady||archiveLoading||Boolean(archivePending||pinPending),
+      muteBusy:!muteReady||muteLoading||Boolean(mutePending)
+    }} api={API_URL} token={token}
     contacts={myContacts} recent={recentChats} select={c=>handleSelectUser(recentById.get(getId(c._id)) || c)}
     onChanged={event=>{refreshPersonal(event);setPersonalNotice(({clear:"Chat cleared for you",delete:"Chat deleted for you",remove:"Contact removed",add:"Contact saved"})[event.action])}}/>}
   <aside className="sidebar">
@@ -2107,48 +2114,6 @@ const Profile = ({ user, onLogout, notificationControl }) => {
             </button>
             <button className="mp-more" type="button" aria-label={"Chat options for "+item.name}
              onClick={()=>personalMenu.open(item)}>⋯</button>
-            {!showArchived && !search.trim() && (
-              <button
-                type="button"
-                className={`chat-pin-button${pinOrder.has(getId(item._id)) ? " is-pinned" : ""}`}
-                title={pinOrder.has(getId(item._id)) ? "Unpin chat" : "Pin chat"}
-                aria-label={`${pinOrder.has(getId(item._id)) ? "Unpin" : "Pin"} ${item.name || "chat"}`}
-                aria-pressed={pinOrder.has(getId(item._id))}
-                disabled={!pinsReady || !archiveReady || pinsLoading || archiveLoading || Boolean(pinPending) || Boolean(archivePending)}
-                onClick={() => togglePinChat(item)}
-              >
-                <span aria-hidden="true">{pinPending === getId(item._id) ? "…" : "📌"}</span>
-              </button>
-            )}
-            {(showArchived || !search.trim()) && (
-              <button
-                type="button"
-                className={`chat-archive-button${showArchived ? " is-archived" : ""}`}
-                title={showArchived ? "Unarchive chat" : "Archive chat"}
-                aria-label={`${showArchived ? "Unarchive" : "Archive"} ${item.name || "chat"}`}
-                disabled={!archiveReady || archiveLoading || Boolean(archivePending) || Boolean(pinPending)}
-                onClick={() => toggleArchiveChat(item)}
-              >
-                {archivePending === getId(item._id) ? "…" : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="3" width="18" height="4" rx="1" />
-                    <path d="M5 7v13h14V7" />
-                    {showArchived ? <path d="M12 16v-6m-3 3 3-3 3 3" /> : <path d="M12 10v6m-3-3 3 3 3-3" />}
-                  </svg>
-                )}
-              </button>
-            )}
-            {(showArchived || !search.trim()) && (
-              <button type="button"
-                className={`chat-mute-button${activeMuteById.has(getId(item._id)) ? " is-muted" : ""}`}
-                title={activeMuteById.has(getId(item._id)) ? "Muted — manage notifications" : "Mute notifications"}
-                aria-label={`Notification settings for ${item.name || "chat"}`}
-                aria-pressed={activeMuteById.has(getId(item._id))}
-                disabled={!muteReady || muteLoading || Boolean(mutePending)}
-                onClick={() => openMuteSettings(item)}>
-                <span aria-hidden="true">{mutePending === getId(item._id) ? "…" : activeMuteById.has(getId(item._id)) ? "🔕" : "🔔"}</span>
-              </button>
-            )}
             </div>
           ))}
         </div>

@@ -33,11 +33,20 @@ export function usePersonalMenu(){
  return {view,setView,gestures,open};
 }
 
-export function PersonalListDialog({menu,contacts,recent,api,token,onChanged,select}){
+export function PersonalListDialog({menu,tools,contacts,recent,api,token,onChanged,select}){
  const dialog=useRef(null),pending=useRef(false),alive=useRef(false);
  const [query,setQuery]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const {person,action,book}=menu.view;
  const hasChat=recent.some(c=>c._id===person?._id);
+ const id=String(person?._id||'');
+ const archived=tools.archived.has(id);
+ const pinned=tools.pinned.has(id);
+ const muted=tools.muted.has(id);
+ function runTool(callback){
+   if(pending.current||!person)return;
+   close();
+   callback(person);
+ }
  const saved=contacts?.some(c=>c._id===person?._id);
  function close(){if(!pending.current)menu.setView(null)}
  function show(view){if(!pending.current){setError('');menu.setView(view)}}
@@ -82,6 +91,17 @@ export function PersonalListDialog({menu,contacts,recent,api,token,onChanged,sel
   </section>:<section>
    <small>{person.phone}</small>
    {!action?<>
+    {(hasChat||archived)&&<div className="mp-tools" role="group" aria-label="Chat settings">
+     {!archived&&<button type="button" disabled={tools.pinBusy} onClick={()=>runTool(tools.pin)}>
+      <span aria-hidden="true">📌</span>{pinned?'Unpin chat':'Pin chat'}
+     </button>}
+     <button type="button" disabled={tools.archiveBusy} onClick={()=>runTool(tools.archive)}>
+      <span aria-hidden="true">🗃️</span>{archived?'Unarchive chat':'Archive chat'}
+     </button>
+     <button type="button" disabled={tools.muteBusy} onClick={()=>runTool(tools.mute)}>
+      <span aria-hidden="true">{muted?'🔕':'🔔'}</span>{muted?'Manage mute / Unmute':'Mute notifications'}
+     </button>
+    </div>}
     {hasChat&&<button type="button" onClick={()=>show({person,book,action:'clear'})}>Clear Chat</button>}
     {hasChat&&<button type="button" className="mp-danger" onClick={()=>show({person,book,action:'delete'})}>Delete Chat</button>}
     <button type="button" disabled={!contacts} onClick={()=>show({person,book,action:saved?'remove':'add'})}>{saved?'Delete Contact':'Add Contact'}</button>

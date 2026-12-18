@@ -15,7 +15,13 @@ dialog.mc-personal::backdrop{background:#071c2580}
 .users-list .pinned-chat-row>.mp-more,.sidebar-header button.mp-book{align-self:center;flex:0 0 auto;background:transparent;border:0;color:inherit;cursor:pointer;min-height:44px;min-width:38px;font-size:20px;padding:4px}
 .sidebar-header button.mp-book{font-size:13px;color:#fff;border:1px solid #ffffff66;padding:6px 9px;border-radius:12px;margin-inline-start:auto}
 .users-list .pinned-chat-row>.user-item{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.mc-personal .mp-tools{display:grid;gap:5px;border-bottom:1px solid #849d9d55;padding-bottom:10px}
+.mc-personal .mp-tools button{display:flex;align-items:center;gap:12px;width:100%;border-color:transparent;min-height:46px}
+.mc-personal .mp-tools span{display:grid;place-items:center;width:25px;font-size:18px}
+.users-list .pinned-chat-row>.mp-more{min-width:44px;margin-inline:2px 6px;border-radius:50%;font-size:24px;line-height:1}
+.users-list .pinned-chat-row>.mp-more:hover{background:#138b781a}
+.users-list .pinned-chat-row>.mp-more:focus-visible,.mc-personal button:focus-visible{outline:2px solid #129b86;outline-offset:-2px}
 @media(max-width:600px){
- .users-list .pinned-chat-row:is(:has(.mp-more))>:is(.chat-pin-button,.chat-archive-button,.chat-mute-button){margin-inline:0;flex:0 0 32px;min-width:32px;width:32px;padding:0}
+
  dialog.mc-personal{margin:auto auto max(8px,env(safe-area-inset-bottom));width:calc(100vw - 16px)}
 }
